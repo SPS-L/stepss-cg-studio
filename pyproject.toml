@@ -17,7 +17,7 @@ readme = "README.md"
 license = {text = "Apache-2.0 AND LicenseRef-STEPSS-Academic-Public-License"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Petros Aristidou", email = "apetros@pm.me"},
+    {name = "Petros Aristidou", email = "stepss@sps-lab.org"},
 ]
 keywords = ["CODEGEN", "Power Systems", "STEPSS", "RAMSES", "Block Diagram"]
 classifiers = [

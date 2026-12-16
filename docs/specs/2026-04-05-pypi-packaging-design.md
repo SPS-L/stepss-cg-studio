@@ -113,7 +113,7 @@ readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Petros Aristidou", email = "apetros@pm.me"},
+    {name = "Petros Aristidou", email = "stepss@sps-lab.org"},
 ]
 keywords = ["CODEGEN", "Power Systems", "STEPSS", "RAMSES", "Block Diagram"]
 classifiers = [
