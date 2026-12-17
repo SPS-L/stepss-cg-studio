@@ -695,21 +695,6 @@
       {"name": "xpmax", "label": "Proportional term upper lim","type": "expr", "default": "9999."}
     ]
   },
-  "pictlieee": {
-    "label": "PI Controller (IEEE)",
-    "category": "Controllers",
-    "description": "IEEE-standard PI controller formulation",
-    "inputs": ["e"],
-    "outputs": ["y"],
-    "color": "#16a34a",
-    "dsl_lines": ["{{input}}", "{{output}}", "{{Ki}}", "{{Kp}}", "{{lo}}", "{{hi}}"],
-    "args": [
-      {"name": "Ki", "label": "Integral gain Ki",     "type": "expr", "default": "1."},
-      {"name": "Kp", "label": "Proportional gain Kp", "type": "expr", "default": "1."},
-      {"name": "lo", "label": "Lower limit",           "type": "expr", "default": "0."},
-      {"name": "hi", "label": "Upper limit",           "type": "expr", "default": "1."}
-    ]
-  },
   "max2v": {
     "label": "Max (2 signals)",
     "category": "Min/Max/Gates",

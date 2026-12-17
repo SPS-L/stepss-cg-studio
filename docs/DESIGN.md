@@ -250,7 +250,7 @@ File extension: `.json`. No envelope — the root object **is** the ModelProject
 | Algebraic | `algeq` |
 | Transfer Functions | `tf1p`, `tf1p1z`, `tf1plim`, `tf1pvlim`, `tf1p2lim`, `tf1p2limr`, `tf2p2z`, `tfder1p` |
 | Limiters | `lim`, `limvb`, `inlim`, `invlim` |
-| Controllers | `int`, `pictl`, `pictllim`, `pictl2lim`, `pictlieee` |
+| Controllers | `int`, `pictl`, `pictllim`, `pictl2lim` |
 | Min/Max/Gates | `max2v`, `max1v1c`, `min2v`, `min1v1c` |
 | Nonlinear | `abs`, `db`, `hyst`, `nint`, `swsign`, `switch2`–`switch5`, `pwlin3`–`pwlin6` |
 | Timers | `timer1`–`timer5`, `timer11`, `timersc1`–`timersc6`, `tsa` |
