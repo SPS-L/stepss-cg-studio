@@ -1,7 +1,7 @@
-codegen_version  5.5
-codegen_tag      v5.5
-codegen_commit   39b856315dd030a3edc8b26d7f0accd1dcc283e0
-built_utc        2026-11-02T11:27:08Z
+codegen_version  5.6
+codegen_tag      v5.6
+codegen_commit   5d5ca2a43c6fd359cd52cd2cedb67c51139b5de4
+built_utc        2026-12-18T06:47:26Z
 runner_image     ubuntu-24.04
 compiler         GNU Fortran (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 target           x86_64-linux-gnu

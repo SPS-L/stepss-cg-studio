@@ -1,9 +1,9 @@
-codegen_version  5.5
-codegen_tag      v5.5
-codegen_commit   39b856315dd030a3edc8b26d7f0accd1dcc283e0
-built_utc        2026-11-02T11:28:08Z
+codegen_version  5.6
+codegen_tag      v5.6
+codegen_commit   5d5ca2a43c6fd359cd52cd2cedb67c51139b5de4
+built_utc        2026-12-18T06:48:08Z
 runner_image     windows-latest (MSYS2 MINGW64)
-compiler         GNU Fortran (Rev4, Built by MSYS2 project) 16.2.0
+compiler         GNU Fortran (Rev7, Built by MSYS2 project) 16.2.0
 target           x86_64-w64-mingw32
 fflags           -O2 -cpp -fdec -ffree-line-length-none -ffree-form
 ldflags          -static
