@@ -126,7 +126,7 @@ extending:
 
 Vanilla JS SPA, no build step. Drawflow (canvas) loaded from CDN.
 
-- **`store.js`** — Canonical `ModelProject` state, Kahn's topological sort, undo/redo (60-step ring buffer), event bus.
+- **`store.js`** — Canonical `ModelProject` state, Kahn's topological sort, undo/redo (60-step ring buffer), event bus. `topoSort()` feeds the status bar's advisory "Cycle detected" warning, and a wire whose signal is declared in `%states` does not count towards a cycle, since that declaration is how the DSL makes feedback well posed.
 - **`canvas.js`** — Drawflow integration, drag-from-sidebar, port connections → signal assignment, Sugiyama auto-layout (height-aware stacking), dynamic algeq input/output ports, SVG wire labels, node-rebuild on inspector expr edit, Fit-to-view with 50%-origin-aware math.
 - **`project_adapter.js`** — Translates the backend's parsed DSL shape into the frontend Store shape. Two-phase algeq classification: pick outputs first (honouring user-declared `args.output_states`, mandatory outputs, then fewest-peer heuristic; reserved names like `if` are never promoted), then classify inputs against the complete producer index. Auto-seeds `ramses_in`/`ramses_out` pseudo-nodes for used RAMSES I/O.
 - **`palette.js`** — Block palette UI grouped by category with search filter. Synthesises a dynamic "I/O (`modelType`)" category with per-signal draggable pins.

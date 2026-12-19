@@ -909,3 +909,64 @@ def test_failed_codegen_run_shows_the_error(app_page):
     expect(page.locator("#modal-title")).to_have_text("Codegen Error")
     expect(page.locator("#modal-body")).to_contain_text(crash)
     expect(page.locator("#modal-body")).to_contain_text("exited with code 2")
+
+
+# ---------------------------------------------------------------------------
+# Cycle indicator: a signal declared in %states breaks a loop
+# ---------------------------------------------------------------------------
+
+_EXAMPLE_DSLS = [
+    "exc_AC1A.txt", "twop_HVDC_LCC.txt", "inj_vfd_load.txt",
+    "ENTSOE_simp_exc.txt", "ENTSOE_simp_tor.txt", "tor_TGOV1D.txt",
+]
+
+
+@pytest.mark.parametrize("name", _EXAMPLE_DSLS)
+def test_shipped_example_shows_counts_not_a_cycle(app_page, name):
+    """Feedback through a signal declared in %states is well posed, so none of
+    the shipped examples may show the cycle warning in the status bar."""
+    import re
+    from pathlib import Path
+
+    page = app_page
+    example = Path(__file__).parent.parent / "examples" / name
+    page.set_input_files("#file-input-dsl", str(example))
+    page.wait_for_function(
+        "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
+        timeout=5000,
+    )
+    status = page.locator("#canvas-status").inner_text().strip()
+    assert "Cycle" not in status
+    assert re.fullmatch(r"[1-9]\d* blocks, \d+ wires", status), status
+
+
+_LOOP = """
+(declared) => {
+  const m = (id, out, inp) => ({id, block_type: 'algeq', args: {}, label: id,
+                                outputs: [out], inputs: [inp], pos: {x: 0, y: 0}});
+  const w = (a, b, sig) => ({from_node: a, from_port: 'output_1', to_node: b,
+                             to_port: 'input_1', signal_name: sig});
+  Store.set({
+    model_type: 'exc', model_name: 'loop', data: [], parameters: [],
+    states: declared.map(n => ({name: n, init: '0', comment: ''})),
+    observables: [],
+    models: [m('a', 'x1', 'x2'), m('b', 'x2', 'x1'), m('c', 'y', 'x2')],
+    wires: [w('a', 'b', 'x1'), w('b', 'a', 'x2'), w('b', 'c', 'x2')],
+    canvas_meta: {}
+  }, false);
+  const order = Store.topoSort();
+  return order === null ? null : order.length;
+}
+"""
+
+
+def test_cycle_with_no_state_still_detected(app_page):
+    """A loop none of whose signals is declared in %states is a real cycle."""
+    assert app_page.evaluate(_LOOP, []) is None
+
+
+def test_cycle_through_a_declared_state_is_cut(app_page):
+    """Declaring one signal of the loop in %states breaks it, and every block
+    still appears in the order."""
+    assert app_page.evaluate(_LOOP, ["x2"]) == 3
+    assert app_page.evaluate(_LOOP, ["x1"]) == 3
