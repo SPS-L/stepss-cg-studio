@@ -40,10 +40,10 @@ window.Modal = {
 
   // ── Accent per model type ─────────────────────────────────────────────────
   // The colours live in css/style.css, one set per light and dark theme, keyed
-  // on data-model: EXC blue, TOR green, INJ amber, TWOP purple.
-  function _applyTheme(mt) {
-    document.documentElement.dataset.model =
-      ['exc','tor','inj','twop'].includes(mt) ? mt : 'exc';
+  // on data-model: EXC blue, TOR green, INJ amber, TWOP purple. Any other
+  // value matches no rule and keeps the EXC accent.
+  function _applyModelAccent(mt) {
+    document.documentElement.dataset.model = mt;
   }
 
   // ── Light / dark theme ────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ window.Modal = {
   // ── Model type + name ────────────────────────────────────────────────────
   document.getElementById('sel-model-type').addEventListener('change', e=>{
     Store.patch({model_type:e.target.value});
-    _applyTheme(e.target.value);
+    _applyModelAccent(e.target.value);
     Palette.setModelType(e.target.value);
     onChange();
   });
@@ -127,7 +127,7 @@ window.Modal = {
     const chosen = (document.getElementById('new-model-type')||{}).value || 'exc';
     Store.reset();
     Store.patch({model_type: chosen}, false);
-    _applyTheme(chosen);
+    _applyModelAccent(chosen);
     Palette.setModelType(chosen);
     _seedRamsesIO(chosen);
     _reload(); Forms.refresh(); _syncHeader(); onChange();
@@ -368,7 +368,7 @@ window.Modal = {
     document.getElementById('sel-model-type').value=p.model_type||'exc';
     document.getElementById('inp-model-name').value=p.model_name||'my_model';
     document.getElementById('model-title').textContent=p.model_name||'Untitled model';
-    _applyTheme(p.model_type||'exc');
+    _applyModelAccent(p.model_type||'exc');
   }
   function _undoRedo() {
     document.getElementById('btn-undo').disabled=!Store.canUndo();

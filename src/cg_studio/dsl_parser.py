@@ -162,7 +162,7 @@ def parse_dsl(text: str, blocks_path: str | None = None) -> dict[str, Any]:
     states: list[dict] = []
     for line in section_content["%states"]:
         excl = line.find("!")
-        comment = line[excl + 1:].strip() if excl >= 0 else ""
+        comment = _comment_text(line[excl:]) if excl >= 0 else ""
         clean = (line[:excl].strip() if excl >= 0 else line).strip()
         eq = clean.find("=")
         if eq < 0:

@@ -39,6 +39,15 @@ def server_url():
 
 
 @pytest.fixture()
+def isolated_config(tmp_path, monkeypatch):
+    """Point the config store at a scratch directory on every platform. The e2e
+    server runs in this process, so this moves its config.json too."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    return tmp_path / "cg-studio" / "config.json"
+
+
+@pytest.fixture()
 def app_page(server_url, page):
     """Navigate to the app and wait for JS initialisation to complete."""
     page.goto(server_url)

@@ -6,6 +6,8 @@ Requires:  pip install playwright pytest-playwright && playwright install chromi
 
 Tests are skipped automatically if Playwright browsers are not installed.
 """
+from pathlib import Path
+
 import pytest
 
 try:
@@ -52,27 +54,7 @@ def test_model_type_default_is_exc(app_page):
     assert val == "exc"
 
 
-def test_model_type_change_updates_theme(app_page):
-    """Switching model type changes the --accent CSS variable (dark theme)."""
-    page = app_page
-    page.evaluate("document.documentElement.dataset.theme = 'dark'")
-
-    themes = {
-        "exc": "#3b82f6",
-        "tor": "#22c55e",
-        "inj": "#f59e0b",
-        "twop": "#a855f7",
-    }
-    for mtype, expected_color in themes.items():
-        page.select_option("#sel-model-type", mtype)
-        # Ensure the change event fires
-        page.evaluate(
-            "document.getElementById('sel-model-type').dispatchEvent(new Event('change'))"
-        )
-        accent = page.evaluate(
-            "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
-        )
-        assert accent == expected_color, f"{mtype}: expected {expected_color}, got {accent}"
+# The accent per model type in each theme is checked with the theme tests below.
 
 
 # ---------------------------------------------------------------------------
@@ -916,21 +898,20 @@ def test_failed_codegen_run_shows_the_error(app_page):
 # Cycle indicator: a signal declared in %states breaks a loop
 # ---------------------------------------------------------------------------
 
-_EXAMPLE_DSLS = [
-    "exc_AC1A.txt", "twop_HVDC_LCC.txt", "inj_vfd_load.txt",
-    "ENTSOE_simp_exc.txt", "ENTSOE_simp_tor.txt", "tor_TGOV1D.txt",
-]
+_EXAMPLE_DSLS = sorted((Path(__file__).parent.parent / "examples").glob("*.txt"))
 
 
-@pytest.mark.parametrize("name", _EXAMPLE_DSLS)
-def test_shipped_example_shows_counts_not_a_cycle(app_page, name):
+def test_examples_are_present():
+    assert _EXAMPLE_DSLS
+
+
+@pytest.mark.parametrize("example", _EXAMPLE_DSLS, ids=lambda p: p.name)
+def test_shipped_example_shows_counts_not_a_cycle(app_page, example):
     """Feedback through a signal declared in %states is well posed, so none of
     the shipped examples may show the cycle warning in the status bar."""
     import re
-    from pathlib import Path
 
     page = app_page
-    example = Path(__file__).parent.parent / "examples" / name
     page.set_input_files("#file-input-dsl", str(example))
     page.wait_for_function(
         "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
@@ -977,7 +958,17 @@ def test_cycle_through_a_declared_state_is_cut(app_page):
 # Light and dark themes
 # ---------------------------------------------------------------------------
 
-_LIGHT_ACCENTS = {"exc": "#2563eb", "tor": "#15803d", "inj": "#b45309", "twop": "#9333ea"}
+_ACCENTS = {
+    "dark":  {"exc": "#3b82f6", "tor": "#22c55e", "inj": "#f59e0b", "twop": "#a855f7"},
+    "light": {"exc": "#2563eb", "tor": "#15803d", "inj": "#b45309", "twop": "#9333ea"},
+}
+
+
+def _open(page, server_url, scheme):
+    """Load the app with the system set to `scheme` and wait for it to start."""
+    page.emulate_media(color_scheme=scheme)
+    page.goto(server_url)
+    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
 
 
 def _css_var(page, name):
@@ -993,18 +984,9 @@ def _set_model_type(page, mtype):
     )
 
 
-@pytest.fixture()
-def isolated_config(tmp_path, monkeypatch):
-    """The e2e server runs in this process, so this moves its config.json."""
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    return tmp_path / "cg-studio" / "config.json"
-
-
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_theme_follows_the_system_by_default(page, server_url, isolated_config, scheme):
-    page.emulate_media(color_scheme=scheme)
-    page.goto(server_url)
+    _open(page, server_url, scheme)
     page.wait_for_selector("#palette-tree [draggable='true']", timeout=10000)
     assert page.evaluate("document.documentElement.dataset.theme") == scheme
     bg = _css_var(page, "--bg")
@@ -1012,31 +994,25 @@ def test_theme_follows_the_system_by_default(page, server_url, isolated_config, 
 
 
 def test_system_theme_tracks_a_change_of_system_setting(page, server_url, isolated_config):
-    page.emulate_media(color_scheme="dark")
-    page.goto(server_url)
-    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    _open(page, server_url, "dark")
     page.emulate_media(color_scheme="light")
     page.wait_for_function("document.documentElement.dataset.theme === 'light'", timeout=3000)
 
 
-def test_light_theme_has_its_own_model_type_accents(page, server_url, isolated_config):
-    page.emulate_media(color_scheme="light")
-    page.goto(server_url)
-    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
-    seen = set()
-    for mtype, expected in _LIGHT_ACCENTS.items():
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_each_theme_has_its_own_model_type_accents(page, server_url, isolated_config, scheme):
+    """Switching model type changes --accent, with a set of four per theme."""
+    _open(page, server_url, scheme)
+    for mtype, expected in _ACCENTS[scheme].items():
         _set_model_type(page, mtype)
-        assert _css_var(page, "--accent") == expected
-        seen.add(expected)
-    assert len(seen) == 4
+        assert _css_var(page, "--accent") == expected, mtype
+    assert len(set(_ACCENTS[scheme].values())) == 4
 
 
 def test_pinned_theme_is_saved_and_wins_over_the_system(page, server_url, isolated_config):
     import json
 
-    page.emulate_media(color_scheme="dark")
-    page.goto(server_url)
-    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    _open(page, server_url, "dark")
     page.click("#btn-settings")
     page.wait_for_selector("#settings-overlay:not(.hidden)")
     page.select_option("#cfg-theme", "light")
