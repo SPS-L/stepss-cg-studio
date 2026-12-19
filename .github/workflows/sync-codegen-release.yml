@@ -677,7 +677,7 @@ jobs:
             # being wrong, sends the reader to re-upload a version already spent.
             STATE="\`main\` moved and the release was cut, but **the PyPI upload did not report success**. It may still have completed: check https://pypi.org/project/stepss-cg-studio/#history before retrying anything. Only if the version is genuinely absent, upload the gated wheel attached to the release by hand -- never a rebuild."
           elif [ "$MAIN_MOVED" = "true" ]; then
-            # Re-running is no longer a recovery here: main now bundles this
+            # Re-running is not a recovery here: main already bundles this
             # CODEGEN tag, so the duplicate guard in `fetch` would skip the whole
             # run. Say so, rather than leaving the generic re-run advice below to
             # send the reader somewhere that does nothing.

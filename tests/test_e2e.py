@@ -247,10 +247,10 @@ def test_load_example_dsl_renders_canvas(app_page):
 def test_inspector_works_for_loaded_block(app_page):
     """Clicking a loaded DSL block selects it and populates the inspector.
 
-    Regression: backend assigns integer block IDs while el.dataset.storeId is a
-    string, so Store.models.find(m => m.id === storeId) returned undefined and
-    the inspector silently stayed blank. Also: Canvas.loadProject used to call
-    _add which pushed duplicate models into the Store.
+    The backend assigns integer block IDs while el.dataset.storeId is a
+    string, so a strict Store.models.find(m => m.id === storeId) finds nothing
+    and the inspector silently stays blank. Canvas.loadProject must also not
+    push duplicate models into the Store.
     """
     from pathlib import Path
 
@@ -567,9 +567,9 @@ def test_load_autowires_ramses_io_pseudo_nodes(app_page):
 
 def test_loaded_dsl_nodes_do_not_overlap(app_page):
     """Sugiyama layout must place every node at a distinct, non-overlapping
-    position when a DSL is loaded. Regression: previously the pseudo I/O pins
-    were seeded with fixed positions, which defeated the `needsLayout` check
-    in Canvas.loadProject so every real block stacked at (0,0)."""
+    position when a DSL is loaded. Seeding the pseudo I/O pins with fixed
+    positions defeats the `needsLayout` check in Canvas.loadProject and stacks
+    every real block at (0,0)."""
     from pathlib import Path
 
     page = app_page
@@ -871,7 +871,7 @@ def test_emit_skips_ramses_pseudo_blocks():
 
 
 # ---------------------------------------------------------------------------
-# Run Codegen — a failed run must say so (issue #5)
+# Run Codegen — a failed run must say so
 # ---------------------------------------------------------------------------
 
 

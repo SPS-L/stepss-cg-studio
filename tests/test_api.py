@@ -418,8 +418,8 @@ class TestRunCodegen:
     def test_run_codegen_reports_a_binary_that_will_not_start(self, monkeypatch):
         """Wrong CPU or a missing runtime raises OSError, not a returncode.
 
-        The message has to name the architecture: "codegen failed" sent people
-        looking for a setting that no longer exists.
+        The message has to name the architecture: there is no binary-path
+        setting for the user to check instead.
         """
         def _boom(*_args, **_kwargs):
             raise OSError(8, "Exec format error")
