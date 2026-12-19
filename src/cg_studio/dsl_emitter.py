@@ -25,6 +25,21 @@ def _load_blocks(blocks_path: str | None = None) -> dict[str, Any]:
         return json.load(fh)
 
 
+def _comment_column(comment: str | None) -> str:
+    """The comment column of an emitted line, marker included, or "".
+
+    A parsed comment is stored as its text and gets its `!` here. Text that
+    already starts with `!` (typed that way in the inspector, or saved by an
+    older version that kept the marker) is written as it is.
+    """
+    comment = (comment or "").strip()
+    if not comment:
+        return ""
+    if not comment.startswith("!"):
+        comment = f"! {comment}"
+    return f"  {comment}"
+
+
 def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     """Convert ModelProject dict -> DSL .txt string."""
     blocks_catalogue = _load_blocks(blocks_path)
@@ -39,10 +54,7 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     out.append("%data")
     out.append("")
     for d in project.get("data", []):
-        line = d["name"]
-        if d.get("comment"):
-            line = f"{line}  ! {d['comment']}"
-        out.append(line)
+        out.append(d["name"] + _comment_column(d.get("comment")))
     out.append("")
 
     # -- %parameters ----------------------------------------------------------
@@ -57,10 +69,7 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     out.append("%states")
     out.append("")
     for s in project.get("states", []):
-        line = f"{s['name']:<16} = {s['initExpr']}"
-        if s.get("comment"):
-            line = f"{line}  ! {s['comment']}"
-        out.append(line)
+        out.append(f"{s['name']:<16} = {s['initExpr']}" + _comment_column(s.get("comment")))
     out.append("")
 
     # -- %observables ---------------------------------------------------------
@@ -75,14 +84,7 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     out.append("")
     for block in project.get("blocks", []):
         block_name = block["blockType"]
-        comment = (block.get("comment") or "").strip()
-        # Plain text typed in the inspector becomes a valid DSL comment by
-        # prepending `!` when the user hasn't already done so. Already-prefixed
-        # comments (round-tripped from a parsed DSL) are passed through.
-        if comment and not comment.startswith("!"):
-            comment = f"! {comment}"
-        comment_col = f"  {comment}" if comment else ""
-        out.append(f"& {block_name}{comment_col}")
+        out.append(f"& {block_name}" + _comment_column(block.get("comment")))
 
         block_def = blocks_catalogue.get(block_name)
         if block_def is None:

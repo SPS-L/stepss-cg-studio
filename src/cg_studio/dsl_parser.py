@@ -137,9 +137,9 @@ def parse_dsl(text: str, blocks_path: str | None = None) -> dict[str, Any]:
     # -- 3. %data -------------------------------------------------------------
     data: list[dict] = []
     for line in section_content["%data"]:
-        tokens = line.split()
+        tokens = line.split(None, 1)
         name = tokens[0]
-        comment = " ".join(tokens[1:]) if len(tokens) > 1 else ""
+        comment = _comment_text(tokens[1]) if len(tokens) > 1 else ""
         data.append({"name": name, "comment": comment})
 
     # -- 4. %parameters -------------------------------------------------------
@@ -210,7 +210,7 @@ def _parse_blocks(model_lines: list[str], catalogue: dict, errors: list[str]) ->
 
         parts = line[1:].split(None, 1)
         block_name = parts[0].strip().lower()
-        comment = parts[1].strip() if len(parts) > 1 else ""
+        comment = _comment_text(parts[1]) if len(parts) > 1 else ""
 
         block_def = catalogue.get(block_name)
         if block_def is None:
@@ -278,6 +278,14 @@ def _parse_blocks(model_lines: list[str], catalogue: dict, errors: list[str]) ->
         })
 
     return blocks
+
+
+def _comment_text(text: str) -> str:
+    """The text of a comment without its `!` marker, which the emitter writes."""
+    text = text.strip()
+    if text.startswith("!"):
+        text = text[1:].strip()
+    return text
 
 
 def _error_project(msg: str) -> dict:
