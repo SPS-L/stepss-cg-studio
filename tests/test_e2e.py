@@ -934,7 +934,7 @@ def test_loading_a_model_sets_the_palette_to_its_type(app_page):
         "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
         timeout=5000,
     )
-    headings = page.locator("#palette-tree .pal-cat").all_inner_texts()
+    headings = page.locator("#palette-tree .pal-cat").all_text_contents()
     assert any("I/O (tor)" in h for h in headings), headings
 
 
@@ -1096,3 +1096,18 @@ def test_dsl_preview_leaves_comments_plain(app_page):
     assert page.locator("#dsl-preview-content .dsl-comment span").count() == 0
     numbers = page.locator("#dsl-preview-content .dsl-number").all_inner_texts()
     assert "1.5" in numbers and "200" not in numbers, numbers
+
+
+def test_palette_rows_are_styled(app_page):
+    """Every class palette.js gives a palette row has a rule in style.css."""
+    page = app_page
+    styles = page.evaluate("""() => {
+      const s = el => getComputedStyle(document.querySelector('#palette-tree ' + el));
+      return {cat: s('.pal-cat').textTransform, item: s('.pal-item').display,
+              dot: s('.pi-dot').borderRadius,
+              arrow: s('.pal-cat-arrow.open').transform};
+    }""")
+    assert styles["cat"] == "uppercase", styles
+    assert styles["item"] == "flex", styles
+    assert styles["dot"] == "50%", styles
+    assert styles["arrow"] != "none", styles
