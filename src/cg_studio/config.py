@@ -54,20 +54,19 @@ _DEFAULTS = {
     "port": 8765,
 }
 
-#: Keys dropped from an existing config.json on load. ``codegen_path`` was the
-#: setting that let a user point at their own CODEGEN, which existed only
-#: because no CODEGEN was shipped: the wheel now carries all three platforms
-#: and there is exactly one executable to run. Removed rather than ignored in
-#: place, so an upgraded installation does not keep displaying a path that no
-#: longer decides anything.
+#: Keys dropped from an existing config.json on load because nothing reads
+#: them. ``codegen_path`` pointed at a user-supplied CODEGEN; the wheel bundles
+#: the executable for every platform, so there is exactly one to run. Dropped
+#: rather than ignored in place, so the settings do not display a path that
+#: decides nothing.
 _RETIRED_KEYS = ("codegen_path",)
 
 
 def load_config(config_path: Path | None = None) -> dict:
     """Load config from *config_path* (default: platform config dir).
 
-    Creates the file with defaults if it does not exist, and drops any retired
-    key an older version wrote.
+    Creates the file with defaults if it does not exist, and drops any key in
+    ``_RETIRED_KEYS``.
     """
     if config_path is None:
         config_path = config_dir() / "config.json"

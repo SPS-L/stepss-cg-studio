@@ -363,7 +363,7 @@ def test_emit_continuation_marker():
 
 def _blocks_json_path():
     here = os.path.dirname(os.path.abspath(__file__))
-    # Try installed package location first, then legacy frontend/ location
+    # Try the package location first, then a top-level frontend/ directory
     candidate = os.path.join(here, "..", "src", "cg_studio", "frontend", "blocks.json")
     if os.path.exists(candidate):
         return candidate

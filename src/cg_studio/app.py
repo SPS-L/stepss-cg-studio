@@ -214,9 +214,8 @@ def _exec_failure_detail(exc: OSError) -> str:
 
     An unsupported CPU and a missing runtime both surface as an OSError rather
     than a returncode, and the message is only useful if it names the actual
-    cause. "codegen failed" sent people looking for the binary-path setting for
-    as long as supplying the binary was their job; there is no such setting now,
-    so the message has to carry the whole diagnosis itself.
+    cause. There is no binary-path setting for the user to check, so the
+    message has to carry the whole diagnosis itself.
     """
     machine = platform.machine()
     system = platform.system()

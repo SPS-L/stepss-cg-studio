@@ -191,11 +191,10 @@ def test_algeq_promotes_to_producer_for_states_no_one_else_produces():
 
 
 def test_algeq_wires_earlier_consumers_to_a_later_producer():
-    """Regression: when a shared state (e.g. [Id] in HVDC_LCC) is promoted
-    to be the output of algeq #9, every EARLIER algeq that references [Id]
-    must also get a wire from that producer. Previously the adapter ran a
-    single-pass classification so earlier algeqs saw "[Id]" as a literal at
-    the time they were processed and never got rewired."""
+    """When a shared state (e.g. [Id] in HVDC_LCC) is promoted to be the
+    output of algeq #9, every EARLIER algeq that references [Id] must also get
+    a wire from that producer. A single-pass classification would see "[Id]"
+    as a literal in the earlier algeqs and never wire them."""
     parsed = {
         "modelType": "twop",
         "modelName": "hvdc",
@@ -332,13 +331,12 @@ def test_algeq_inspector_output_states_are_respected_by_adapter():
 
 
 def test_algeq_does_not_promote_reserved_ramses_name_over_user_state():
-    """Regression: in exc_AC1A the algeq `{KD}*[if]+(...)*[VE]-[VFE]` uses
-    `if` which is a RAMSES-reserved name (field current) that is *not* in
-    the palette's input list. The previous heuristic counted `if` as just
-    another state with fewer references than VFE, so the algeq was promoted
-    to define `if` — leaving VFE floating across two algeqs. Now the
-    adapter treats every RAMSES-reserved name (minus mandatory outputs) as
-    a literal, so VFE wins and consumers get wired."""
+    """In exc_AC1A the algeq `{KD}*[if]+(...)*[VE]-[VFE]` uses `if`, a
+    RAMSES-reserved name (field current) that is *not* in the palette's input
+    list. Counted as an ordinary state, `if` has fewer references than VFE and
+    the algeq would be promoted to define it, leaving VFE floating across two
+    algeqs. The adapter treats every RAMSES-reserved name (minus mandatory
+    outputs) as a literal, so VFE wins and consumers get wired."""
     parsed = {
         "modelType": "exc",
         "modelName": "AC1A",
