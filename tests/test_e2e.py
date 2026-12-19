@@ -53,8 +53,9 @@ def test_model_type_default_is_exc(app_page):
 
 
 def test_model_type_change_updates_theme(app_page):
-    """Switching model type changes the --accent CSS variable."""
+    """Switching model type changes the --accent CSS variable (dark theme)."""
     page = app_page
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
 
     themes = {
         "exc": "#3b82f6",
@@ -970,3 +971,99 @@ def test_cycle_through_a_declared_state_is_cut(app_page):
     still appears in the order."""
     assert app_page.evaluate(_LOOP, ["x2"]) == 3
     assert app_page.evaluate(_LOOP, ["x1"]) == 3
+
+
+# ---------------------------------------------------------------------------
+# Light and dark themes
+# ---------------------------------------------------------------------------
+
+_LIGHT_ACCENTS = {"exc": "#2563eb", "tor": "#15803d", "inj": "#b45309", "twop": "#9333ea"}
+
+
+def _css_var(page, name):
+    return page.evaluate(
+        f"getComputedStyle(document.documentElement).getPropertyValue('{name}').trim()"
+    )
+
+
+def _set_model_type(page, mtype):
+    page.select_option("#sel-model-type", mtype)
+    page.evaluate(
+        "document.getElementById('sel-model-type').dispatchEvent(new Event('change'))"
+    )
+
+
+@pytest.fixture()
+def isolated_config(tmp_path, monkeypatch):
+    """The e2e server runs in this process, so this moves its config.json."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    return tmp_path / "cg-studio" / "config.json"
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_theme_follows_the_system_by_default(page, server_url, isolated_config, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(server_url)
+    page.wait_for_selector("#palette-tree [draggable='true']", timeout=10000)
+    assert page.evaluate("document.documentElement.dataset.theme") == scheme
+    bg = _css_var(page, "--bg")
+    assert bg == ("#f4f6fa" if scheme == "light" else "#0f1117")
+
+
+def test_system_theme_tracks_a_change_of_system_setting(page, server_url, isolated_config):
+    page.emulate_media(color_scheme="dark")
+    page.goto(server_url)
+    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    page.emulate_media(color_scheme="light")
+    page.wait_for_function("document.documentElement.dataset.theme === 'light'", timeout=3000)
+
+
+def test_light_theme_has_its_own_model_type_accents(page, server_url, isolated_config):
+    page.emulate_media(color_scheme="light")
+    page.goto(server_url)
+    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    seen = set()
+    for mtype, expected in _LIGHT_ACCENTS.items():
+        _set_model_type(page, mtype)
+        assert _css_var(page, "--accent") == expected
+        seen.add(expected)
+    assert len(seen) == 4
+
+
+def test_pinned_theme_is_saved_and_wins_over_the_system(page, server_url, isolated_config):
+    import json
+
+    page.emulate_media(color_scheme="dark")
+    page.goto(server_url)
+    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    page.click("#btn-settings")
+    page.wait_for_selector("#settings-overlay:not(.hidden)")
+    page.select_option("#cfg-theme", "light")
+    page.click("#settings-save")
+    page.wait_for_function("document.documentElement.dataset.theme === 'light'", timeout=3000)
+    page.wait_for_function("document.getElementById('settings-status').textContent.includes('Saved')",
+                           timeout=3000)
+    assert json.loads(isolated_config.read_text())["theme"] == "light"
+
+    page.reload()
+    page.wait_for_function("typeof window.Modal === 'object'", timeout=10000)
+    page.wait_for_function("document.documentElement.dataset.theme === 'light'", timeout=3000)
+    page.click("#btn-settings")
+    page.wait_for_selector("#settings-overlay:not(.hidden)")
+    assert page.locator("#cfg-theme").input_value() == "light"
+
+
+def test_dsl_preview_colours_numbers_and_references(app_page):
+    """Each preview class the highlighter emits has a colour of its own."""
+    page = app_page
+    page.evaluate("DslPreview.renderNow()")
+    colours = page.evaluate("""() => {
+      const box = document.getElementById('dsl-preview-content');
+      const base = getComputedStyle(box).color;
+      const probe = cls => { const s = document.createElement('span'); s.className = cls;
+        box.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+      return {base, section: probe('dsl-section'), number: probe('dsl-number'),
+              data: probe('dsl-string'), state: probe('dsl-keyword'), comment: probe('dsl-comment')};
+    }""")
+    assert len(set(colours.values())) == 6, colours

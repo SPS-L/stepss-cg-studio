@@ -37,6 +37,7 @@ import platform
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
@@ -91,6 +92,7 @@ class ConfigUpdateRequest(BaseModel):
     workspace_dir: str | None = None
     host: str | None = None
     port: int | None = None
+    theme: Literal["system", "light", "dark"] | None = None
 
 
 # -- API routes (must be registered BEFORE the static catch-all) -------------
@@ -322,6 +324,8 @@ async def update_config(req: ConfigUpdateRequest):
         cfg["host"] = req.host
     if req.port is not None:
         cfg["port"] = req.port
+    if req.theme is not None:
+        cfg["theme"] = req.theme
     _save_config(cfg)
     return JSONResponse(content={"status": "ok", "config": cfg})
 

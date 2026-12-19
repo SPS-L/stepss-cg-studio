@@ -8,6 +8,12 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.59/dist/drawflow.min.css"/>
   <script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.59/dist/drawflow.min.js"></script>
   <link rel="stylesheet" href="/css/style.css"/>
+  <script>
+    // Stamp the system theme before first paint; main.js replaces it with the
+    // saved preference once the config has loaded.
+    document.documentElement.dataset.theme =
+      matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  </script>
 </head>
 <body>
 <header id="topbar">
@@ -124,6 +130,15 @@
         <span class="settings-hint">The code generator shipped inside this install. It is not a
           setting: the version of CODEGEN Studio is derived from it, so installing a different
           CODEGEN means installing a different <code>stepss-cg-studio</code>.</span>
+      </div>
+      <div class="settings-row">
+        <label for="cfg-theme">Theme</label>
+        <select id="cfg-theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <span class="settings-hint">System follows the light or dark setting of this computer.</span>
       </div>
       <div class="settings-row">
         <label for="cfg-host">Server host</label>

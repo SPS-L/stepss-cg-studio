@@ -27,6 +27,7 @@ The tool supports all four CODEGEN model types:
 
 - **Drag-and-drop block diagram editor**: assemble models visually on a canvas with 54 built-in blocks
 - **Live DSL preview**: syntax-highlighted code updates in real time as you edit
+- **Light and dark themes**: follows your computer's setting, or pin either one in Settings
 - **Lossless round-trip**: import existing `.txt` DSL files with automatic canvas layout, edit, and re-export
 - **One-click Fortran generation**: the CODEGEN executables ship in the wheel, so this works on a fresh install
 - **Project save/load**: JSON project files preserve full editor state including block positions
@@ -164,6 +165,7 @@ CI runs pytest on Python 3.10–3.12 via GitHub Actions.
 Access via the gear icon in the toolbar:
 
 - **Bundled CODEGEN**: which CODEGEN release this install runs. Read-only, and not a setting: the package version is derived from it, so running a different CODEGEN means installing a different `stepss-cg-studio`.
+- **Theme**: System (the default) follows the light or dark setting of your computer; Light or Dark pins the editor to one
 - **Server host**: change to `0.0.0.0` for network access (default: `127.0.0.1`)
 - **Server port**: HTTP port (default: `8765`)
 

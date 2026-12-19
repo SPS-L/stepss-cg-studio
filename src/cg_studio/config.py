@@ -49,9 +49,12 @@ def default_workspace() -> Path:
     return Path.home() / "cg-studio-workspace"
 
 
+#: ``theme`` is ``system`` (follow the machine's light or dark setting),
+#: ``light`` or ``dark``; ``ConfigUpdateRequest`` in app.py accepts no other.
 _DEFAULTS = {
     "host": "127.0.0.1",
     "port": 8765,
+    "theme": "system",
 }
 
 #: Keys dropped from an existing config.json on load because nothing reads

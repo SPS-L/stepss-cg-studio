@@ -38,20 +38,29 @@ window.Modal = {
   try { _ramReserved=await Api.getRamsesReserved(); }
   catch(e) { console.warn('Could not fetch RAMSES reserved names:', e.message); }
 
-  // ── Colour themes per model type ──────────────────────────────────────────
-  const MODEL_THEMES = {
-    exc:  { accent:'#3b82f6', accent2:'#2563eb', nodeSel:'#2563eb33' },
-    tor:  { accent:'#22c55e', accent2:'#16a34a', nodeSel:'#16a34a33' },
-    inj:  { accent:'#f59e0b', accent2:'#d97706', nodeSel:'#d9770633' },
-    twop: { accent:'#a855f7', accent2:'#7c3aed', nodeSel:'#7c3aed33' },
-  };
+  // ── Accent per model type ─────────────────────────────────────────────────
+  // The colours live in css/style.css, one set per light and dark theme, keyed
+  // on data-model: EXC blue, TOR green, INJ amber, TWOP purple.
   function _applyTheme(mt) {
-    const t = MODEL_THEMES[mt] || MODEL_THEMES.exc;
-    const s = document.documentElement.style;
-    s.setProperty('--accent', t.accent);
-    s.setProperty('--accent2', t.accent2);
-    s.setProperty('--node-sel', t.nodeSel);
+    document.documentElement.dataset.model =
+      ['exc','tor','inj','twop'].includes(mt) ? mt : 'exc';
   }
+
+  // ── Light / dark theme ────────────────────────────────────────────────────
+  // The preference is `system`, `light` or `dark`, saved as `theme` in
+  // config.json. data-theme on <html> always holds the theme in effect.
+  const _systemLight = matchMedia('(prefers-color-scheme: light)');
+  let _themePref = 'system';
+  function _applyColourTheme(pref) {
+    _themePref = ['light','dark'].includes(pref) ? pref : 'system';
+    document.documentElement.dataset.theme = _themePref === 'system'
+      ? (_systemLight.matches ? 'light' : 'dark')
+      : _themePref;
+  }
+  _systemLight.addEventListener('change', ()=>{
+    if (_themePref === 'system') _applyColourTheme('system'); });
+  Api.getConfig().then(cfg=>_applyColourTheme(cfg.theme))
+    .catch(e=>console.warn('Could not fetch the theme setting:', e.message));
 
   Palette.init(blocks, {
     modelType:     Store.get().model_type || 'exc',
@@ -217,6 +226,7 @@ window.Modal = {
         ? v.version
         : v.version+' (no build for '+v.platform+')'; })
       .catch(()=>{ verEl.textContent = 'unknown'; });
+    document.getElementById('cfg-theme').value        = cfg.theme        || 'system';
     document.getElementById('cfg-host').value         = cfg.host         || '127.0.0.1';
     document.getElementById('cfg-port').value         = cfg.port         || 8765;
     document.getElementById('settings-status').textContent = '';
@@ -231,11 +241,13 @@ window.Modal = {
     statusEl.textContent = 'Saving\u2026';
     statusEl.className = '';
     const payload = {
+      theme:        document.getElementById('cfg-theme').value,
       host:         document.getElementById('cfg-host').value.trim(),
       port:         parseInt(document.getElementById('cfg-port').value, 10) || 8765
     };
     try {
       await Api.updateConfig(payload);
+      _applyColourTheme(payload.theme);
       statusEl.textContent = '\u2713 Saved. Restart server for host/port changes to take effect.';
       statusEl.className = 'settings-ok';
       Toast.show('Settings saved','success');
