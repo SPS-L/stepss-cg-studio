@@ -906,9 +906,10 @@ def test_examples_are_present():
 
 
 @pytest.mark.parametrize("example", _EXAMPLE_DSLS, ids=lambda p: p.name)
-def test_shipped_example_shows_counts_not_a_cycle(app_page, example):
-    """Feedback through a signal declared in %states is well posed, so none of
-    the shipped examples may show the cycle warning in the status bar."""
+def test_shipped_example_loads_without_warnings(app_page, example):
+    """Every shipped example is a valid model: feedback through a signal
+    declared in %states is not a cycle, and a signal RAMSES provides is not a
+    floating state, so loading one shows neither warning."""
     import re
 
     page = app_page
@@ -920,6 +921,21 @@ def test_shipped_example_shows_counts_not_a_cycle(app_page, example):
     status = page.locator("#canvas-status").inner_text().strip()
     assert "Cycle" not in status
     assert re.fullmatch(r"[1-9]\d* blocks, \d+ wires", status), status
+    toasts = page.locator("#toast-container .toast").all_inner_texts()
+    assert not [t for t in toasts if "Floating" in t], toasts
+
+
+def test_loading_a_model_sets_the_palette_to_its_type(app_page):
+    """The RAMSES I/O category of the palette follows the type of a loaded model."""
+    page = app_page
+    example = Path(__file__).parent.parent / "examples" / "tor_TGOV1D.txt"
+    page.set_input_files("#file-input-dsl", str(example))
+    page.wait_for_function(
+        "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
+        timeout=5000,
+    )
+    headings = page.locator("#palette-tree .pal-cat").all_inner_texts()
+    assert any("I/O (tor)" in h for h in headings), headings
 
 
 _LOOP = """
@@ -1030,6 +1046,23 @@ def test_pinned_theme_is_saved_and_wins_over_the_system(page, server_url, isolat
     assert page.locator("#cfg-theme").input_value() == "light"
 
 
+def test_pinned_theme_is_the_first_one_painted(page, server_url, isolated_config):
+    """A theme pinned against the system setting is in place before any app
+    script runs, so the page never shows the system theme first."""
+    import json
+
+    isolated_config.parent.mkdir(parents=True)
+    isolated_config.write_text(json.dumps({"theme": "light"}))
+    page.add_init_script("""
+      new MutationObserver((_, obs) => {
+        const t = document.documentElement && document.documentElement.dataset.theme;
+        if (t && window.__firstTheme === undefined) { window.__firstTheme = t; obs.disconnect(); }
+      }).observe(document, {attributes: true, subtree: true, attributeFilter: ['data-theme']});
+    """)
+    _open(page, server_url, "dark")
+    assert page.evaluate("window.__firstTheme") == "light"
+
+
 def test_dsl_preview_colours_numbers_and_references(app_page):
     """Each preview class the highlighter emits has a colour of its own."""
     page = app_page
@@ -1043,3 +1076,23 @@ def test_dsl_preview_colours_numbers_and_references(app_page):
               data: probe('dsl-string'), state: probe('dsl-keyword'), comment: probe('dsl-comment')};
     }""")
     assert len(set(colours.values())) == 6, colours
+
+
+def test_dsl_preview_leaves_comments_plain(app_page):
+    """A comment is one comment span, with no number or reference coloured
+    inside it, while the code on the same line keeps its colours."""
+    page = app_page
+    page.evaluate("""async () => {
+      const p = Store.get();
+      p.states = [{name: 'x', init: '1.5*{KA}', comment: 'gain of 200 on [vf]'}];
+      Store.set(p, false);
+      await DslPreview.renderNow();
+    }""")
+    page.wait_for_function(
+        "document.getElementById('dsl-preview-content').textContent.includes('gain of 200')")
+    comments = page.locator("#dsl-preview-content .dsl-comment")
+    texts = comments.all_inner_texts()
+    assert "! gain of 200 on [vf]" in texts, texts
+    assert page.locator("#dsl-preview-content .dsl-comment span").count() == 0
+    numbers = page.locator("#dsl-preview-content .dsl-number").all_inner_texts()
+    assert "1.5" in numbers and "200" not in numbers, numbers

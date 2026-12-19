@@ -4,8 +4,8 @@ dsl_emitter.py
 Serialises a ModelProject dict back to a valid CODEGEN DSL .txt string.
 
 The %models section is emitted in the ORDER the blocks appear in the
-project["blocks"] list.  The canvas topological sort (Phase 2) should
-reorder that list before calling emit_dsl().
+project["blocks"] list. Nothing reorders it: from the editor that is the
+order blocks were loaded or added (see `_normalise_project` in app.py).
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     out.append("")
     for p in project.get("parameters", []):
         suffix = "  &" if p.get("continuation") else ""
-        out.append(f"{p['name']:<16} = {p['expr']}{suffix}")
+        out.append(f"{p['name']:<16} = {p['expr']}{suffix}" + _comment_column(p.get("comment")))
     out.append("")
 
     # -- %states --------------------------------------------------------------
@@ -75,8 +75,12 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     # -- %observables ---------------------------------------------------------
     out.append("%observables")
     out.append("")
+    # An observable is a name, or {"name", "comment"}.
     for obs in project.get("observables", []):
-        out.append(obs)
+        if isinstance(obs, str):
+            out.append(obs)
+        else:
+            out.append(obs.get("name", "") + _comment_column(obs.get("comment")))
     out.append("")
 
     # -- %models --------------------------------------------------------------

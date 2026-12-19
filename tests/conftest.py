@@ -1,5 +1,5 @@
 """
-conftest.py — shared fixtures for E2E tests.
+conftest.py — shared fixtures.
 
 Starts a uvicorn server in a background thread on port 8799.
 """
@@ -38,10 +38,12 @@ def server_url():
     srv.should_exit = True
 
 
-@pytest.fixture()
+@pytest.fixture(autouse=True)
 def isolated_config(tmp_path, monkeypatch):
-    """Point the config store at a scratch directory on every platform. The e2e
-    server runs in this process, so this moves its config.json too."""
+    """Point the config store at a scratch directory on every platform, for
+    every test, so no test reads or writes the user's own config.json. The e2e
+    server runs in this process, so this moves its config.json too. Returns
+    the path the app will use."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     return tmp_path / "cg-studio" / "config.json"

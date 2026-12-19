@@ -9,10 +9,15 @@
   <script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.59/dist/drawflow.min.js"></script>
   <link rel="stylesheet" href="/css/style.css"/>
   <script>
-    // Stamp the system theme before first paint; main.js replaces it with the
-    // saved preference once the config has loaded.
-    document.documentElement.dataset.theme =
-      matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    // Stamp the theme before first paint. The server puts the saved
+    // preference in data-theme-pref (app.py, index()); `system`, or no value,
+    // follows the machine. main.js keeps it up to date after that.
+    (function () {
+      var pref = document.documentElement.dataset.themePref;
+      document.documentElement.dataset.theme = (pref === 'light' || pref === 'dark')
+        ? pref
+        : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    })();
   </script>
 </head>
 <body>

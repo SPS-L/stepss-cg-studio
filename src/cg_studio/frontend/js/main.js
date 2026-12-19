@@ -41,14 +41,17 @@ window.Modal = {
   // ── Accent per model type ─────────────────────────────────────────────────
   // The colours live in css/style.css, one set per light and dark theme, keyed
   // on data-model: EXC blue, TOR green, INJ amber, TWOP purple. Any other
-  // value matches no rule and keeps the EXC accent.
-  function _applyModelAccent(mt) {
+  // value matches no rule and keeps the EXC accent. The palette's RAMSES I/O
+  // category follows the model type too, so every change of type goes here.
+  function _showModelType(mt) {
     document.documentElement.dataset.model = mt;
+    Palette.setModelType(mt);
   }
 
   // ── Light / dark theme ────────────────────────────────────────────────────
   // The preference is `system`, `light` or `dark`, saved as `theme` in
-  // config.json. data-theme on <html> always holds the theme in effect.
+  // config.json; the server writes it into the page as data-theme-pref.
+  // data-theme on <html> always holds the theme in effect.
   const _systemLight = matchMedia('(prefers-color-scheme: light)');
   let _themePref = 'system';
   function _applyColourTheme(pref) {
@@ -59,8 +62,7 @@ window.Modal = {
   }
   _systemLight.addEventListener('change', ()=>{
     if (_themePref === 'system') _applyColourTheme('system'); });
-  Api.getConfig().then(cfg=>_applyColourTheme(cfg.theme))
-    .catch(e=>console.warn('Could not fetch the theme setting:', e.message));
+  _applyColourTheme(document.documentElement.dataset.themePref);
 
   Palette.init(blocks, {
     modelType:     Store.get().model_type || 'exc',
@@ -79,8 +81,7 @@ window.Modal = {
   // ── Model type + name ────────────────────────────────────────────────────
   document.getElementById('sel-model-type').addEventListener('change', e=>{
     Store.patch({model_type:e.target.value});
-    _applyModelAccent(e.target.value);
-    Palette.setModelType(e.target.value);
+    _showModelType(e.target.value);
     onChange();
   });
   document.getElementById('inp-model-name').addEventListener('change', e=>{
@@ -97,8 +98,9 @@ window.Modal = {
   document.getElementById('btn-fit').addEventListener('click',()=>Canvas.fitView());
   document.getElementById('btn-check').addEventListener('click',()=>{
     const issues = CheckModel.run(Store.get(), {
-      ramsesInputs:  _ramIn,
-      ramsesOutputs: _mandOut,
+      ramsesInputs:   _ramIn,
+      ramsesOutputs:  _mandOut,
+      ramsesReserved: _ramReserved,
     });
     CheckModel.render(issues);
   });
@@ -127,8 +129,6 @@ window.Modal = {
     const chosen = (document.getElementById('new-model-type')||{}).value || 'exc';
     Store.reset();
     Store.patch({model_type: chosen}, false);
-    _applyModelAccent(chosen);
-    Palette.setModelType(chosen);
     _seedRamsesIO(chosen);
     _reload(); Forms.refresh(); _syncHeader(); onChange();
   });
@@ -300,7 +300,9 @@ window.Modal = {
   // the same state appears somewhere else in the project (as an output,
   // wire signal, or another literal) means a wire is missing between them.
   function _findFloatingStateIssues() {
-    return Validate.findFloatingStateIssues(Store.get());
+    const p = Store.get(), mt = p.model_type || 'exc';
+    return Validate.findFloatingStateIssues(p,
+      [...(_ramIn[mt] || []), ...(_ramReserved[mt] || [])]);
   }
   function _warnFloatingStates() {
     const issues = _findFloatingStateIssues();
@@ -368,7 +370,7 @@ window.Modal = {
     document.getElementById('sel-model-type').value=p.model_type||'exc';
     document.getElementById('inp-model-name').value=p.model_name||'my_model';
     document.getElementById('model-title').textContent=p.model_name||'Untitled model';
-    _applyModelAccent(p.model_type||'exc');
+    _showModelType(p.model_type||'exc');
   }
   function _undoRedo() {
     document.getElementById('btn-undo').disabled=!Store.canUndo();

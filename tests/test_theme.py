@@ -39,3 +39,13 @@ def test_put_config_refuses_an_unknown_theme(isolated_config):
     r = client.put("/config", json={"theme": "sepia"})
     assert r.status_code == 422
     assert client.get("/config").json()["theme"] == "dark"
+
+
+@pytest.mark.parametrize("theme", ["system", "light", "dark"])
+def test_the_page_carries_the_saved_theme(isolated_config, theme):
+    """index.html names the saved preference, so the first paint can use it."""
+    client = TestClient(app)
+    client.put("/config", json={"theme": theme})
+    page = client.get("/")
+    assert page.status_code == 200
+    assert f'<html lang="en" data-theme-pref="{theme}">' in page.text

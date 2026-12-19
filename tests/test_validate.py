@@ -21,14 +21,15 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run_validate(proj: dict) -> list[dict]:
+def _run_validate(proj: dict, ramses_names: list[str] | None = None) -> list[dict]:
     script = (
         "const v = require(%r);"
         "const proj = JSON.parse(process.argv[1]);"
-        "process.stdout.write(JSON.stringify(v.findFloatingStateIssues(proj)));"
+        "const names = JSON.parse(process.argv[2]);"
+        "process.stdout.write(JSON.stringify(v.findFloatingStateIssues(proj, names)));"
     ) % str(VALIDATE_JS)
     res = subprocess.run(
-        ["node", "-e", script, json.dumps(proj)],
+        ["node", "-e", script, json.dumps(proj), json.dumps(ramses_names)],
         capture_output=True, text=True, timeout=10,
     )
     assert res.returncode == 0, f"node failed: {res.stderr}"
@@ -135,3 +136,18 @@ def test_brackets_equal_plain_name_for_comparison():
     assert len(issues) == 2  # both sides flagged
     states = {i["state"] for i in issues}
     assert states == {"Vc1"}
+
+
+def test_a_ramses_input_shared_by_two_blocks_is_not_floating():
+    # [if], the field current RAMSES gives an exciter, has no palette pin, so
+    # blocks that read it keep it as a literal. It is not a state and there is
+    # no block to wire it from.
+    proj = {
+        "models": [
+            {"id": "1", "block_type": "algeq", "outputs": ["vf"], "inputs": ["[if]"]},
+            {"id": "2", "block_type": "algeq", "outputs": ["VFE"], "inputs": ["[if]"]},
+        ],
+        "wires": [],
+    }
+    assert len(_run_validate(proj)) == 2
+    assert _run_validate(proj, ["v", "if"]) == []

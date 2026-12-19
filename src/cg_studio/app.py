@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -194,10 +194,12 @@ def _normalise_project(proj: dict) -> dict:
         {**s, "initExpr": s.get("initExpr", s.get("init", ""))}
         for s in proj.get("states", [])
     ]
-    # Observables: backend expects list of strings
-    obs = proj.get("observables", [])
-    if obs and isinstance(obs[0], dict):
-        out["observables"] = [o.get("name", "") for o in obs]
+    # Observables: the emitter takes a name and a comment; the frontend's
+    # `expr` column has no place in the DSL.
+    out["observables"] = [
+        o if isinstance(o, str) else {"name": o.get("name", ""), "comment": o.get("comment", "")}
+        for o in proj.get("observables", [])
+    ]
     return out
 
 
@@ -328,6 +330,19 @@ async def update_config(req: ConfigUpdateRequest):
         cfg["theme"] = req.theme
     _save_config(cfg)
     return JSONResponse(content={"status": "ok", "config": cfg})
+
+
+@app.get("/", include_in_schema=False)
+async def index():
+    """index.html with the saved theme preference on <html>, so the inline
+    script in its head paints the right theme first time. The value is checked
+    against the three the config accepts before it goes into the page."""
+    theme = _load_config().get("theme")
+    if theme not in ("system", "light", "dark"):
+        theme = "system"
+    html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    html = html.replace('<html lang="en">', f'<html lang="en" data-theme-pref="{theme}">', 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 # -- Static file serving (MUST be last — catches everything else) ------------

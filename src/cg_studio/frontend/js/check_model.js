@@ -48,11 +48,13 @@
     const mt        = proj.model_type || 'exc';
     const ramIn     = (opts.ramsesInputs  || {})[mt] || [];
     const ramOut    = (opts.ramsesOutputs || {})[mt] || [];
+    // Every signal RAMSES provides for the model type, including those with
+    // no palette pin (such as [if] for an exciter): none of them is a state.
+    const ramProvided = new Set([...ramIn, ...((opts.ramsesReserved || {})[mt] || [])]);
     const models    = proj.models || [];
     const wires     = proj.wires  || [];
     const issues    = [];
 
-    const ramInSet  = new Set(ramIn);
     const ramOutSet = new Set(ramOut);
 
     const wiresInto = new Map();  // model_id -> Set of ports
@@ -136,7 +138,7 @@
 
     // -- 4. Floating state references (delegates to Validate) ---------------
     if (typeof Validate !== 'undefined' && Validate.findFloatingStateIssues) {
-      const floats = Validate.findFloatingStateIssues(proj);
+      const floats = Validate.findFloatingStateIssues(proj, [...ramProvided]);
       const groups = Validate.summariseIssues(floats);
       groups.forEach(g => {
         issues.push({
@@ -176,7 +178,7 @@
     models.forEach(m => (m.outputs || []).forEach(o => o && blockOutputs.add(o)));
     [...stateRefs].sort().forEach(name => {
       if (blockOutputs.has(name))   return;
-      if (ramInSet.has(name))       return;
+      if (ramProvided.has(name))    return;
       if (ramOutSet.has(name))      return;
       if (declaredStates.has(name)) return;
       issues.push({
@@ -201,7 +203,7 @@
         const bm = /^\[([a-zA-Z_]\w*)\]$/.exec(s);
         const name = bm ? bm[1] : s;
         if (blockOutputs.has(name))   return;
-        if (ramInSet.has(name))       return;
+        if (ramProvided.has(name))    return;
         if (ramOutSet.has(name))      return;
         if (declaredStates.has(name)) return;
         const key = m.id + '|' + j;

@@ -260,8 +260,9 @@ def test_parse_states():
 
 def test_parse_observables():
     p = _parse(FIXTURE_EXC_SIMPLE)
-    assert "vf" in p["observables"]
-    assert "dvpss" in p["observables"]
+    names = [o["name"] for o in p["observables"]]
+    assert "vf" in names
+    assert "dvpss" in names
 
 
 def test_parse_blocks_count():

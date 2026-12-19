@@ -206,3 +206,24 @@ def test_floating_state_reported_via_check_panel():
     issues = _run(proj, OPTS_EXC)
     assert any(i["category"] == "floating_state" and "Vc1" in i["message"]
                for i in issues), issues
+
+
+def test_a_ramses_signal_with_no_palette_pin_is_neither_floating_nor_undeclared():
+    """[if] is provided by RAMSES to an exciter but has no palette pin, so blocks
+    keep it as a literal. It is not a state of the model."""
+    proj = {
+        "model_type": "exc", "model_name": "m",
+        "data": [], "parameters": [], "states": [], "observables": [],
+        "models": [
+            {"id": "1", "block_type": "algeq", "args": {"expr": "[vf]-[if]"},
+             "inputs": ["[if]"], "outputs": ["vf"]},
+            {"id": "2", "block_type": "algeq", "args": {"expr": "[VFE]-[if]"},
+             "inputs": ["[if]"], "outputs": ["VFE"]},
+        ],
+        "wires": [],
+    }
+    opts = {**OPTS_EXC, "ramsesReserved": {"exc": ["v", "p", "q", "omega", "if"]}}
+    issues = _run(proj, opts)
+    about_if = [i for i in issues
+                if "\u2018if\u2019" in i["message"] or "[if]" in i["message"]]
+    assert not about_if, about_if

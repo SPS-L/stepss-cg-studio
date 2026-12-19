@@ -332,7 +332,8 @@
         comment: s.comment || ''
       })),
       observables: (parsed.observables || []).map(o =>
-        typeof o === 'string' ? { name: o, expr: '', comment: '' } : o
+        typeof o === 'string' ? { name: o, expr: '', comment: '' }
+                              : { name: o.name, expr: o.expr || '', comment: o.comment || '' }
       ),
       models: models, wires: wires, canvas_meta: {}
     };

@@ -1,12 +1,14 @@
 /**
  * validate.js — structural checks on a ModelProject.
  *
- * findFloatingStateIssues(proj):
+ * findFloatingStateIssues(proj, ramsesNames):
  *   Returns a list of issues of the form
  *       { state, model_id, port, peers: [other_model_id, ...] }
  *   for every input slot that carries a state literal (no wire attached)
  *   whose state name is also referenced by at least one OTHER block —
- *   those two places should be connected by a wire.
+ *   those two places should be connected by a wire. Names in `ramsesNames`
+ *   (the signals RAMSES provides for the model type, such as [if] for an
+ *   exciter) are not states and are never flagged.
  *
  *   Rationale: a CODEGEN DSL state is a single scalar, so multiple blocks
  *   that reference the same state must all be wired to the block that
@@ -22,9 +24,10 @@
     return m ? m[1] : label.trim();
   }
 
-  function findFloatingStateIssues(proj) {
+  function findFloatingStateIssues(proj, ramsesNames) {
     const models = (proj && proj.models) || [];
     const wires  = (proj && proj.wires)  || [];
+    const provided = new Set(ramsesNames || []);
 
     // name -> [{model_id, role, port}], role ∈ {output, input_literal, input_wired, algeq_expr}
     const refs = new Map();
@@ -55,6 +58,7 @@
 
     const issues = [];
     refs.forEach((entries, name) => {
+      if (provided.has(name)) return;
       const floats = entries.filter(e => e.role === 'input_literal');
       if (!floats.length) return;
       // Any peer entry on a DIFFERENT model (output, wired input, or another

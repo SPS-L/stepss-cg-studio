@@ -29,6 +29,8 @@ cg-studio                 # console script, opens browser
 python -m cg_studio       # equivalent module form
 ```
 
+`tests/conftest.py` points `XDG_CONFIG_HOME` and `LOCALAPPDATA` at a scratch directory for every test (the autouse `isolated_config` fixture), so the suite never reads or writes the developer's own `config.json`; a test that needs the path takes the fixture by name. The e2e tests drive Chromium through Playwright, which does not start inside the macOS Claude Code sandbox.
+
 CI runs pytest on Python 3.10–3.12 via GitHub Actions (`.github/workflows/ci.yml`). That workflow **only tests**; building, gating and publishing the wheel belong to `sync-codegen-release.yml`.
 
 ## CODEGEN is bundled, and that decides the version number
@@ -117,7 +119,7 @@ extending:
 
 - **`app.py`** — FastAPI server. API routes registered before static file mount (SPA fallback). Key endpoints: `POST /parse`, `POST /emit`, `POST /run_codegen`, `GET /blocks`, `GET /mandatory_outputs`, `GET /ramses_inputs`, `GET /ramses_reserved`, `GET /codegen_version`, `GET/PUT /config`.
 - **`dsl_parser.py`** — Converts DSL `.txt` → `ModelProject` dict. The critical `_parse_blocks()` method counts argument lines by looking up block name in `blocks.json` to determine `len(dsl_lines)`. Maps positional lines to template tokens (`{{input}}`, `{{output}}`, `{{K}}`, etc.). Exposes three name dicts: `RAMSES_INPUT_STATES` (palette-visible inputs), `MANDATORY_OUTPUTS`, and `RAMSES_INPUTS` (full reserved-name list incl. `if` for exc).
-- **`dsl_emitter.py`** — Inverse of parser: `ModelProject` dict → DSL `.txt`. Expects blocks in topologically-sorted order (frontend must sort before calling `/emit`). Owns the `!` comment marker: the parser stores a comment as its text, and the emitter writes `! ` before it unless the text already starts with `!`. `tests/test_comment_roundtrip.py` checks that comments survive import then export over every example.
+- **`dsl_emitter.py`** — Inverse of parser: `ModelProject` dict → DSL `.txt`. Writes `%models` in the order of `project["blocks"]`; through `/emit` that is the order of the store's `models[]`, which is load or insertion order. Nothing sorts it. Owns the `!` comment marker: the parser stores a comment as its text, and the emitter writes `! ` before it unless the text already starts with `!`. `tests/test_comment_roundtrip.py` checks that comments survive import then export over every example.
 - **`config.py`** — Platform-aware config store. Reads/writes `config.json` under `%LOCALAPPDATA%\cg-studio\` (Windows) or `~/.config/cg-studio/` (Linux/macOS). Keys: workspace dir, host, port, theme (`system`, `light` or `dark`). Also owns `resolve_codegen()`, which finds the bundled executable, and `codegen_version()`.
 - **`_bundled.py`** — one constant, `CODEGEN_VERSION`, naming the CODEGEN release in `bin/`. Written by `tools/update_codegen.sh`; never edit by hand.
 - **`cli.py`** — `cg-studio` console script entry point (argparse: `--port`, `--host`, `--no-browser`).
@@ -126,13 +128,13 @@ extending:
 
 Vanilla JS SPA, no build step. Drawflow (canvas) loaded from CDN.
 
-Every colour is a token in `css/style.css`: the dark set on `:root`, the light set under `[data-theme="light"]`, and the four model-type accents keyed on `data-model` in each theme. An inline script in `index.html` stamps the system theme before first paint. A new colour goes in as a token with a value in both themes, never as a literal in a rule or in JS.
+Every colour is a token in `css/style.css`: the dark set on `:root`, the light set under `[data-theme="light"]`, and the four model-type accents keyed on `data-model` in each theme. `app.py` serves `/` with the saved preference as `data-theme-pref` on `<html>`, and an inline script in `index.html` resolves it (or the system setting, for `system`) into `data-theme` before first paint, so a pinned theme never flashes the other one. A new colour goes in as a token with a value in both themes, never as a literal in a rule or in JS.
 
 - **`store.js`** — Canonical `ModelProject` state, Kahn's topological sort, undo/redo (60-step ring buffer), event bus. `topoSort()` feeds the status bar's advisory "Cycle detected" warning, and a wire whose signal is declared in `%states` does not count towards a cycle, since that declaration is how the DSL makes feedback well posed.
 - **`canvas.js`** — Drawflow integration, drag-from-sidebar, port connections → signal assignment, Sugiyama auto-layout (height-aware stacking), dynamic algeq input/output ports, SVG wire labels, node-rebuild on inspector expr edit, Fit-to-view with 50%-origin-aware math.
 - **`project_adapter.js`** — Translates the backend's parsed DSL shape into the frontend Store shape. Two-phase algeq classification: pick outputs first (honouring user-declared `args.output_states`, mandatory outputs, then fewest-peer heuristic; reserved names like `if` are never promoted), then classify inputs against the complete producer index. Auto-seeds `ramses_in`/`ramses_out` pseudo-nodes for used RAMSES I/O.
 - **`palette.js`** — Block palette UI grouped by category with search filter. Synthesises a dynamic "I/O (`modelType`)" category with per-signal draggable pins.
-- **`main.js`** — App bootstrap, toolbar handlers, keyboard shortcuts (Ctrl+Z/Y/S), file I/O, Settings modal (including the theme), stamping `data-theme` (`light`/`dark`, resolved from the saved preference) and `data-model` (picks the model-type accent) on `<html>`, New-model type picker, RAMSES-I/O seeding on "New", floating-state warnings on load / export gate.
+- **`main.js`** — App bootstrap, toolbar handlers, keyboard shortcuts (Ctrl+Z/Y/S), file I/O, Settings modal (including the theme), keeping `data-theme` (`light`/`dark`) current on `<html>` after load and on a change of system setting, `data-model` (picks the model-type accent) and the palette's RAMSES I/O category in step with the model type (`_showModelType`), New-model type picker, RAMSES-I/O seeding on "New", floating-state warnings on load / export gate (signals RAMSES provides, palette pin or not, are never floating states).
 - **`forms.js`** — Right-panel tabs: model metadata; per-block inspector (output-signal rename + cascading wire updates, algeq single Expression field + Output states, Comment field on every block).
 - **`dsl_preview.js`** — Debounced (600ms) live DSL preview.
 - **`validate.js`** — `Validate.findFloatingStateIssues(proj)` — detects state literals that should be wires.
@@ -143,9 +145,8 @@ Every colour is a token in `css/style.css`: the dark set on `:root`, the light s
 ### Key Data Flow
 
 1. User connects blocks on canvas → `store.js` updates `ModelProject.blocks[].inputStates`/`outputState`
-2. Topological sort (Kahn's algorithm in `store.js`) orders blocks before emit
-3. `POST /emit` converts ordered `ModelProject` → DSL text
-4. DSL preview updates live via debounced store listener
+2. `POST /emit` converts the `ModelProject` → DSL text, blocks in store order (`app.py` `_normalise_project` turns `models[]` and `wires[]` into `blocks[]`)
+3. DSL preview updates live via debounced store listener
 
 ### Block Catalogue (`frontend/blocks.json`)
 

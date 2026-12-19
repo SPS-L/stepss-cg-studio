@@ -146,6 +146,7 @@ def parse_dsl(text: str, blocks_path: str | None = None) -> dict[str, Any]:
     parameters: list[dict] = []
     for line in section_content["%parameters"]:
         excl = line.find("!")
+        comment = _comment_text(line[excl:]) if excl >= 0 else ""
         clean = line[:excl].strip() if excl >= 0 else line.strip()
         continuation = clean.endswith("&")
         if continuation:
@@ -156,7 +157,8 @@ def parse_dsl(text: str, blocks_path: str | None = None) -> dict[str, Any]:
             continue
         name = clean[:eq].strip()
         expr = clean[eq + 1:].strip()
-        parameters.append({"name": name, "expr": expr, "continuation": continuation})
+        parameters.append({"name": name, "expr": expr, "continuation": continuation,
+                           "comment": comment})
 
     # -- 5. %states -----------------------------------------------------------
     states: list[dict] = []
@@ -173,11 +175,12 @@ def parse_dsl(text: str, blocks_path: str | None = None) -> dict[str, Any]:
         states.append({"name": name, "initExpr": init_expr, "comment": comment})
 
     # -- 6. %observables ------------------------------------------------------
-    observables: list[str] = []
+    # CODEGEN reads the first word of an observable line and ignores the rest.
+    observables: list[dict] = []
     for line in section_content["%observables"]:
-        tokens = line.split()
-        if tokens:
-            observables.append(tokens[0])
+        tokens = line.split(None, 1)
+        comment = _comment_text(tokens[1]) if len(tokens) > 1 else ""
+        observables.append({"name": tokens[0], "comment": comment})
 
     # -- 7. %models - parse blocks --------------------------------------------
     blocks = _parse_blocks(section_content["%models"], blocks_catalogue, errors)
