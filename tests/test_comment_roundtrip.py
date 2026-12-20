@@ -110,7 +110,7 @@ def test_emitter_writes_parameter_and_observable_comments():
                        {"name": "L", "expr": "1", "continuation": True,
                         "comment": "continued"}],
         "states": [],
-        "observables": [{"name": "vf", "comment": "field voltage"}, "x"],
+        "observables": [{"name": "vf", "comment": "field voltage"}, {"name": "x"}],
         "blocks": [],
     }
     lines = emit_dsl(project).splitlines()

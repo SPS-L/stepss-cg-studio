@@ -37,7 +37,7 @@ import platform
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -88,11 +88,14 @@ class RunCodegenRequest(BaseModel):
     model_type: str = ""
     model_name: str = ""
 
+#: The theme preferences; config.py stores whichever one was saved.
+Theme = Literal["system", "light", "dark"]
+
 class ConfigUpdateRequest(BaseModel):
     workspace_dir: str | None = None
     host: str | None = None
     port: int | None = None
-    theme: Literal["system", "light", "dark"] | None = None
+    theme: Theme | None = None
 
 
 # -- API routes (must be registered BEFORE the static catch-all) -------------
@@ -194,10 +197,10 @@ def _normalise_project(proj: dict) -> dict:
         {**s, "initExpr": s.get("initExpr", s.get("init", ""))}
         for s in proj.get("states", [])
     ]
-    # Observables: the emitter takes a name and a comment; the frontend's
-    # `expr` column has no place in the DSL.
+    # Observables: the emitter takes {"name", "comment"}; a project saved
+    # with bare names is read as names with no comment.
     out["observables"] = [
-        o if isinstance(o, str) else {"name": o.get("name", ""), "comment": o.get("comment", "")}
+        {"name": o} if isinstance(o, str) else o
         for o in proj.get("observables", [])
     ]
     return out
@@ -338,7 +341,7 @@ async def index():
     script in its head paints the right theme first time. The value is checked
     against the three the config accepts before it goes into the page."""
     theme = _load_config().get("theme")
-    if theme not in ("system", "light", "dark"):
+    if theme not in get_args(Theme):
         theme = "system"
     html = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', f'<html lang="en" data-theme-pref="{theme}">', 1)

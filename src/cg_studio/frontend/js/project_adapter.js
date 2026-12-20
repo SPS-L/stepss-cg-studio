@@ -42,18 +42,12 @@
     opts   = opts   || {};
     const parsedBlocks = parsed.blocks || [];
     const mt           = parsed.modelType || 'exc';
-    const ramInSet     = new Set((opts.ramsesInputs  || {})[mt] || []);
     const ramOutSet    = new Set((opts.ramsesOutputs || {})[mt] || []);
-    // Full set of RAMSES-reserved names for this model type (superset of
-    // palette inputs; e.g. adds `if` for exc). An algeq must never promote
-    // one of these to its output even if it has consumers — they are
-    // provided by the RAMSES runtime. Mandatory outputs are excluded so
-    // they can still be promoted when an algeq defines them.
-    const ramReservedRaw = new Set((opts.ramsesReserved || {})[mt] || []);
-    ramOutSet.forEach(n => ramReservedRaw.delete(n));
-    const ramReservedSet = ramReservedRaw;
-    // Unified "don't promote" set used by the classifier below.
-    const noPromoteSet = new Set([...ramInSet, ...ramReservedSet]);
+    // Signals RAMSES provides (palette inputs and names such as `if` that
+    // have no pin): an algeq never promotes one to its output, even if it has
+    // consumers. Mandatory outputs are not among them, so an algeq that
+    // defines one can still be given it.
+    const noPromoteSet = Validate.ramsesProvided(opts, mt);
 
     // -- Pass 1: producers from non-algeq blocks ----------------------------
     // producerIndex[state] = { id, port }   — port is 0-based output-port index.

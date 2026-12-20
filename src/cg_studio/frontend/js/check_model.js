@@ -46,11 +46,10 @@
     proj = proj || {};
     opts = opts || {};
     const mt        = proj.model_type || 'exc';
-    const ramIn     = (opts.ramsesInputs  || {})[mt] || [];
     const ramOut    = (opts.ramsesOutputs || {})[mt] || [];
     // Every signal RAMSES provides for the model type, including those with
     // no palette pin (such as [if] for an exciter): none of them is a state.
-    const ramProvided = new Set([...ramIn, ...((opts.ramsesReserved || {})[mt] || [])]);
+    const ramProvided = Validate.ramsesProvided(opts, mt);
     const models    = proj.models || [];
     const wires     = proj.wires  || [];
     const issues    = [];
@@ -137,18 +136,16 @@
     });
 
     // -- 4. Floating state references (delegates to Validate) ---------------
-    if (typeof Validate !== 'undefined' && Validate.findFloatingStateIssues) {
-      const floats = Validate.findFloatingStateIssues(proj, [...ramProvided]);
-      const groups = Validate.summariseIssues(floats);
-      groups.forEach(g => {
-        issues.push({
-          level: 'warning', category: 'floating_state',
-          message: 'State \u2018' + g.state +
-                   '\u2019 is referenced by ' + g.models.length +
-                   ' blocks but some of the connectors are not wired.',
-        });
+    const floats = Validate.findFloatingStateIssues(proj, opts);
+    const groups = Validate.summariseIssues(floats);
+    groups.forEach(g => {
+      issues.push({
+        level: 'warning', category: 'floating_state',
+        message: 'State \u2018' + g.state +
+                 '\u2019 is referenced by ' + g.models.length +
+                 ' blocks but some of the connectors are not wired.',
       });
-    }
+    });
 
     // -- 5. Undeclared parameters and states --------------------------------
     const declaredData   = new Set((proj.data || []).map(d => (d.name || '').trim()).filter(Boolean));

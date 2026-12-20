@@ -75,12 +75,8 @@ def emit_dsl(project: dict[str, Any], blocks_path: str | None = None) -> str:
     # -- %observables ---------------------------------------------------------
     out.append("%observables")
     out.append("")
-    # An observable is a name, or {"name", "comment"}.
     for obs in project.get("observables", []):
-        if isinstance(obs, str):
-            out.append(obs)
-        else:
-            out.append(obs.get("name", "") + _comment_column(obs.get("comment")))
+        out.append(obs.get("name", "") + _comment_column(obs.get("comment")))
     out.append("")
 
     # -- %models --------------------------------------------------------------

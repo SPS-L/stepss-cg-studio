@@ -126,8 +126,14 @@ window.Palette = (() => {
         _render(e.target.value.trim().toLowerCase());
       });
     },
-    setModelType(mt) { _modelType = mt || 'exc'; _render(
-      document.getElementById('palette-search').value.trim().toLowerCase()); },
+    // A no-op for the type already shown, so undo and redo, which resync
+    // the header on every step, do not rebuild the palette each time.
+    setModelType(mt) {
+      mt = mt || 'exc';
+      if (mt === _modelType) return;
+      _modelType = mt;
+      _render(document.getElementById('palette-search').value.trim().toLowerCase());
+    },
     getBlock(key) { return _blocks[key]; },
     allBlocks()   { return _blocks; }
   };

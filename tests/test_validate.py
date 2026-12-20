@@ -21,15 +21,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run_validate(proj: dict, ramses_names: list[str] | None = None) -> list[dict]:
+# What the frontend fetches from /ramses_reserved and /mandatory_outputs.
+EXC_OPTS = {"ramsesReserved": {"exc": ["v", "p", "q", "omega", "if", "vf"]},
+            "ramsesOutputs":  {"exc": ["vf"]}}
+
+
+def _run_validate(proj: dict, opts: dict | None = None) -> list[dict]:
     script = (
         "const v = require(%r);"
         "const proj = JSON.parse(process.argv[1]);"
-        "const names = JSON.parse(process.argv[2]);"
-        "process.stdout.write(JSON.stringify(v.findFloatingStateIssues(proj, names)));"
+        "const opts = JSON.parse(process.argv[2]);"
+        "process.stdout.write(JSON.stringify(v.findFloatingStateIssues(proj, opts)));"
     ) % str(VALIDATE_JS)
     res = subprocess.run(
-        ["node", "-e", script, json.dumps(proj), json.dumps(ramses_names)],
+        ["node", "-e", script, json.dumps(proj), json.dumps(opts)],
         capture_output=True, text=True, timeout=10,
     )
     assert res.returncode == 0, f"node failed: {res.stderr}"
@@ -150,4 +155,19 @@ def test_a_ramses_input_shared_by_two_blocks_is_not_floating():
         "wires": [],
     }
     assert len(_run_validate(proj)) == 2
-    assert _run_validate(proj, ["v", "if"]) == []
+    assert _run_validate(proj, EXC_OPTS) == []
+
+
+def test_a_mandatory_output_left_unwired_is_floating():
+    # vf is a reserved name, but it is the exciter's own output: a block that
+    # reads it as a literal while another block produces it is missing a wire.
+    proj = {
+        "model_type": "exc",
+        "models": [
+            {"id": "1", "block_type": "algeq", "outputs": ["vf"], "inputs": ["[v]"]},
+            {"id": "2", "block_type": "tf1p",  "outputs": ["x"],  "inputs": ["vf"]},
+        ],
+        "wires": [],
+    }
+    issues = _run_validate(proj, EXC_OPTS)
+    assert [(i["state"], i["model_id"]) for i in issues] == [("vf", "2")]

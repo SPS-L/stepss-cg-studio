@@ -263,6 +263,12 @@ class TestEmit:
         r = client.post("/emit", json={"project": proj})
         assert "dsl_text" in r.json()
 
+    def test_emit_reads_bare_observable_names(self):
+        proj = self._project(DSL_EXC)
+        proj["observables"] = ["vf_obs"]
+        dsl = client.post("/emit", json={"project": proj}).json()["dsl_text"]
+        assert "vf_obs" in dsl.splitlines()
+
     def test_emit_exc_sections_present(self):
         proj = self._project(DSL_EXC)
         dsl = client.post("/emit", json={"project": proj}).json()["dsl_text"]

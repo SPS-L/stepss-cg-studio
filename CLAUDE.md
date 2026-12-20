@@ -137,7 +137,7 @@ Every colour is a token in `css/style.css`: the dark set on `:root`, the light s
 - **`main.js`** — App bootstrap, toolbar handlers, keyboard shortcuts (Ctrl+Z/Y/S), file I/O, Settings modal (including the theme), keeping `data-theme` (`light`/`dark`) current on `<html>` after load and on a change of system setting, `data-model` (picks the model-type accent) and the palette's RAMSES I/O category in step with the model type (`_showModelType`), New-model type picker, RAMSES-I/O seeding on "New", floating-state warnings on load / export gate (signals RAMSES provides, palette pin or not, are never floating states).
 - **`forms.js`** — Right-panel tabs: model metadata; per-block inspector (output-signal rename + cascading wire updates, algeq single Expression field + Output states, Comment field on every block).
 - **`dsl_preview.js`** — Debounced (600ms) live DSL preview.
-- **`validate.js`** — `Validate.findFloatingStateIssues(proj)` — detects state literals that should be wires.
+- **`validate.js`** — `Validate.findFloatingStateIssues(proj, opts)` — detects state literals that should be wires. `Validate.ramsesProvided(opts, mt)` is the one definition of the signals RAMSES provides to a model type (the reserved names less the mandatory outputs); CheckModel and ProjectAdapter use it too, so the page loads `validate.js` before either runs.
 - **`check_model.js`** — `CheckModel.run(proj, opts)` — the full set of structural checks driven by the toolbar Check Model (✓) button. Renders into the permanent Issues panel in the right sidebar.
 - **`resizers.js`** — Click-and-drag splitters for the right sidebar and bottom meta panel; sizes persisted in `localStorage`.
 - **`api.js`** — `fetch()` wrappers for backend endpoints.

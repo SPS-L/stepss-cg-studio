@@ -11,7 +11,8 @@
   <script>
     // Stamp the theme before first paint. The server puts the saved
     // preference in data-theme-pref (app.py, index()); `system`, or no value,
-    // follows the machine. main.js keeps it up to date after that.
+    // follows the machine. main.js keeps it up to date after that, and its
+    // _applyColourTheme() must resolve a preference the same way.
     (function () {
       var pref = document.documentElement.dataset.themePref;
       document.documentElement.dataset.theme = (pref === 'light' || pref === 'dark')

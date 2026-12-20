@@ -18,6 +18,7 @@ import pytest
 from cg_studio.dsl_parser import parse_dsl
 
 ROOT = Path(__file__).resolve().parent.parent
+VALIDATE_JS = ROOT / "src" / "cg_studio" / "frontend" / "js" / "validate.js"
 ADAPTER_JS = ROOT / "src" / "cg_studio" / "frontend" / "js" / "project_adapter.js"
 BLOCKS_JSON = ROOT / "src" / "cg_studio" / "frontend" / "blocks.json"
 EXAMPLES = ROOT / "examples"
@@ -30,13 +31,18 @@ pytestmark = pytest.mark.skipif(
 def _run_adapter(parsed: dict, opts: dict | None = None) -> dict:
     """Load project_adapter.js in Node and invoke parsedToFrontend()."""
     blocks = json.loads(BLOCKS_JSON.read_text(encoding="utf-8"))
+    # The adapter takes the RAMSES-provided names from Validate, which the
+    # page loads as a global.
     script = (
+        "const window = {};"
+        "require(%r);"
+        "global.Validate = window.Validate;"
         "const adapter = require(%r);"
         "const parsed  = JSON.parse(process.argv[1]);"
         "const blocks  = JSON.parse(process.argv[2]);"
         "const opts    = JSON.parse(process.argv[3]);"
         "process.stdout.write(JSON.stringify(adapter.parsedToFrontend(parsed, blocks, opts)));"
-    ) % str(ADAPTER_JS)
+    ) % (str(VALIDATE_JS), str(ADAPTER_JS))
     res = subprocess.run(
         ["node", "-e", script,
          json.dumps(parsed), json.dumps(blocks), json.dumps(opts or {})],

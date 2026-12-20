@@ -37,6 +37,13 @@ window.Modal = {
   catch(e) { console.warn('Could not fetch RAMSES inputs:', e.message); }
   try { _ramReserved=await Api.getRamsesReserved(); }
   catch(e) { console.warn('Could not fetch RAMSES reserved names:', e.message); }
+  // The RAMSES signal lists per model type, in the shape Palette,
+  // ProjectAdapter, Validate and CheckModel all take.
+  const _ramsesOpts = {
+    ramsesInputs:   _ramIn,
+    ramsesOutputs:  _mandOut,
+    ramsesReserved: _ramReserved,
+  };
 
   // ── Accent per model type ─────────────────────────────────────────────────
   // The colours live in css/style.css, one set per light and dark theme, keyed
@@ -51,7 +58,8 @@ window.Modal = {
   // ── Light / dark theme ────────────────────────────────────────────────────
   // The preference is `system`, `light` or `dark`, saved as `theme` in
   // config.json; the server writes it into the page as data-theme-pref.
-  // data-theme on <html> always holds the theme in effect.
+  // data-theme on <html> always holds the theme in effect. The inline script
+  // in index.html sets it first, by the same rule as _applyColourTheme().
   const _systemLight = matchMedia('(prefers-color-scheme: light)');
   let _themePref = 'system';
   function _applyColourTheme(pref) {
@@ -64,11 +72,7 @@ window.Modal = {
     if (_themePref === 'system') _applyColourTheme('system'); });
   _applyColourTheme(document.documentElement.dataset.themePref);
 
-  Palette.init(blocks, {
-    modelType:     Store.get().model_type || 'exc',
-    ramsesInputs:  _ramIn,
-    ramsesOutputs: _mandOut,
-  });
+  Palette.init(blocks, {..._ramsesOpts, modelType: Store.get().model_type || 'exc'});
   Forms.init(onChange);
   Canvas.init(blocks, onSelect, onChange);
   DslPreview.init();
@@ -97,11 +101,7 @@ window.Modal = {
   document.getElementById('btn-del').addEventListener('click',()=>Canvas.deleteSelected());
   document.getElementById('btn-fit').addEventListener('click',()=>Canvas.fitView());
   document.getElementById('btn-check').addEventListener('click',()=>{
-    const issues = CheckModel.run(Store.get(), {
-      ramsesInputs:   _ramIn,
-      ramsesOutputs:  _mandOut,
-      ramsesReserved: _ramReserved,
-    });
+    const issues = CheckModel.run(Store.get(), _ramsesOpts);
     CheckModel.render(issues);
   });
   // Toggle the Issues panel when the user clicks its header.
@@ -140,11 +140,7 @@ window.Modal = {
     const f=e.target.files[0]; if(!f) return; e.target.value='';
     try {
       const parsed=await Api.parseDSL(await f.text());
-      const proj=ProjectAdapter.parsedToFrontend(parsed, blocks, {
-        ramsesInputs:   _ramIn,
-        ramsesOutputs:  _mandOut,
-        ramsesReserved: _ramReserved,
-      });
+      const proj=ProjectAdapter.parsedToFrontend(parsed, blocks, _ramsesOpts);
       if(parsed.errors&&parsed.errors.length)
         Toast.show('Parse warnings: '+parsed.errors.join('; '),'',6000);
       Store.set(proj); _reload(); Forms.refresh(); _syncHeader(); onChange();
@@ -300,9 +296,7 @@ window.Modal = {
   // the same state appears somewhere else in the project (as an output,
   // wire signal, or another literal) means a wire is missing between them.
   function _findFloatingStateIssues() {
-    const p = Store.get(), mt = p.model_type || 'exc';
-    return Validate.findFloatingStateIssues(p,
-      [...(_ramIn[mt] || []), ...(_ramReserved[mt] || [])]);
+    return Validate.findFloatingStateIssues(Store.get(), _ramsesOpts);
   }
   function _warnFloatingStates() {
     const issues = _findFloatingStateIssues();

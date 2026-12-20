@@ -1,14 +1,21 @@
 /**
  * validate.js — structural checks on a ModelProject.
  *
- * findFloatingStateIssues(proj, ramsesNames):
+ * ramsesProvided(opts, mt):
+ *   The Set of signals RAMSES provides to a model of type `mt`: the reserved
+ *   names (`opts.ramsesReserved`, from /ramses_reserved) less the model's own
+ *   mandatory outputs (`opts.ramsesOutputs`). It covers the palette inputs
+ *   and the inputs with no palette pin, such as [if] for an exciter. None of
+ *   them is a state of the model.
+ *
+ * findFloatingStateIssues(proj, opts):
  *   Returns a list of issues of the form
  *       { state, model_id, port, peers: [other_model_id, ...] }
  *   for every input slot that carries a state literal (no wire attached)
  *   whose state name is also referenced by at least one OTHER block —
- *   those two places should be connected by a wire. Names in `ramsesNames`
- *   (the signals RAMSES provides for the model type, such as [if] for an
- *   exciter) are not states and are never flagged.
+ *   those two places should be connected by a wire. Signals in
+ *   ramsesProvided(opts, proj.model_type) are not states and are never
+ *   flagged; a mandatory output is, since a block produces it.
  *
  *   Rationale: a CODEGEN DSL state is a single scalar, so multiple blocks
  *   that reference the same state must all be wired to the block that
@@ -24,10 +31,17 @@
     return m ? m[1] : label.trim();
   }
 
-  function findFloatingStateIssues(proj, ramsesNames) {
+  function ramsesProvided(opts, mt) {
+    opts = opts || {};
+    const provided = new Set((opts.ramsesReserved || {})[mt] || []);
+    ((opts.ramsesOutputs || {})[mt] || []).forEach(n => provided.delete(n));
+    return provided;
+  }
+
+  function findFloatingStateIssues(proj, opts) {
     const models = (proj && proj.models) || [];
     const wires  = (proj && proj.wires)  || [];
-    const provided = new Set(ramsesNames || []);
+    const provided = ramsesProvided(opts, (proj && proj.model_type) || 'exc');
 
     // name -> [{model_id, role, port}], role ∈ {output, input_literal, input_wired, algeq_expr}
     const refs = new Map();
@@ -96,7 +110,7 @@
       .sort((a, b) => a.state.localeCompare(b.state));
   }
 
-  const api = { findFloatingStateIssues, summariseIssues };
+  const api = { ramsesProvided, findFloatingStateIssues, summariseIssues };
   if (typeof window !== 'undefined') window.Validate = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

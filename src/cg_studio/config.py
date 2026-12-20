@@ -50,7 +50,7 @@ def default_workspace() -> Path:
 
 
 #: ``theme`` is ``system`` (follow the machine's light or dark setting),
-#: ``light`` or ``dark``; ``ConfigUpdateRequest`` in app.py accepts no other.
+#: ``light`` or ``dark``; ``Theme`` in app.py accepts no other.
 _DEFAULTS = {
     "host": "127.0.0.1",
     "port": 8765,
