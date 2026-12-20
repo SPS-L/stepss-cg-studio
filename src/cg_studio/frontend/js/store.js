@@ -1,5 +1,5 @@
 /**
- * store.js — ModelProject state, undo/redo, topo-sort, signal helpers
+ * store.js — ModelProject state, undo/redo, signal helpers
  */
 window.Store = (() => {
   function _empty() {
@@ -52,30 +52,6 @@ window.Store = (() => {
       if (save) _push();
       _proj.wires = _proj.wires.filter(w =>
         !(w.from_node===fn && w.from_port===fp && w.to_node===tn && w.to_port===tp));
-    },
-
-    // Kahn's sort of the blocks; null when the wires form a cycle. A wire
-    // carrying a signal declared in %states does not count: the DSL makes
-    // feedback well posed by declaring the fed-back signal as a state with an
-    // initial value, so such a loop is not a cycle.
-    topoSort() {
-      const ids = _proj.models.map(m => m.id);
-      const declared = new Set((_proj.states || []).map(s => (s.name || '').trim()));
-      const deg = {}, adj = {};
-      ids.forEach(id => { deg[id] = 0; adj[id] = []; });
-      _proj.wires.forEach(w => {
-        if (declared.has(w.signal_name)) return;
-        if (adj[w.from_node] !== undefined) {
-          adj[w.from_node].push(w.to_node);
-          deg[w.to_node] = (deg[w.to_node]||0) + 1;
-        }
-      });
-      const q = ids.filter(id => deg[id] === 0), out = [];
-      while (q.length) {
-        const cur = q.shift(); out.push(cur);
-        (adj[cur]||[]).forEach(n => { if (--deg[n] === 0) q.push(n); });
-      }
-      return out.length === ids.length ? out : null;
     },
 
     freshSignal(pfx='x') {

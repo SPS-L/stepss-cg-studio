@@ -377,10 +377,9 @@ window.Modal = {
     document.getElementById('btn-redo').disabled=!Store.canRedo();
   }
   function _status() {
-    const p=Store.get(), sorted=Store.topoSort();
-    document.getElementById('canvas-status').innerHTML = !sorted
-      ? '<span style="color:var(--danger)">&#9888; Cycle detected</span>'
-      : p.models.length+' blocks, '+p.wires.length+' wires';
+    const p=Store.get();
+    document.getElementById('canvas-status').textContent =
+      p.models.length+' blocks, '+p.wires.length+' wires';
   }
   function _dl(blob,name){
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;

@@ -895,7 +895,7 @@ def test_failed_codegen_run_shows_the_error(app_page):
 
 
 # ---------------------------------------------------------------------------
-# Cycle indicator: a signal declared in %states breaks a loop
+# Shipped examples
 # ---------------------------------------------------------------------------
 
 _EXAMPLE_DSLS = sorted((Path(__file__).parent.parent / "examples").glob("*.txt"))
@@ -907,9 +907,8 @@ def test_examples_are_present():
 
 @pytest.mark.parametrize("example", _EXAMPLE_DSLS, ids=lambda p: p.name)
 def test_shipped_example_loads_without_warnings(app_page, example):
-    """Every shipped example is a valid model: feedback through a signal
-    declared in %states is not a cycle, and a signal RAMSES provides is not a
-    floating state, so loading one shows neither warning."""
+    """Every shipped example is a valid model: a signal RAMSES provides is
+    not a floating state, so loading one shows no warning."""
     import re
 
     page = app_page
@@ -919,7 +918,6 @@ def test_shipped_example_loads_without_warnings(app_page, example):
         timeout=5000,
     )
     status = page.locator("#canvas-status").inner_text().strip()
-    assert "Cycle" not in status
     assert re.fullmatch(r"[1-9]\d* blocks, \d+ wires", status), status
     toasts = page.locator("#toast-container .toast").all_inner_texts()
     assert not [t for t in toasts if "Floating" in t], toasts
@@ -936,38 +934,6 @@ def test_loading_a_model_sets_the_palette_to_its_type(app_page):
     )
     headings = page.locator("#palette-tree .pal-cat").all_text_contents()
     assert any("I/O (tor)" in h for h in headings), headings
-
-
-_LOOP = """
-(declared) => {
-  const m = (id, out, inp) => ({id, block_type: 'algeq', args: {}, label: id,
-                                outputs: [out], inputs: [inp], pos: {x: 0, y: 0}});
-  const w = (a, b, sig) => ({from_node: a, from_port: 'output_1', to_node: b,
-                             to_port: 'input_1', signal_name: sig});
-  Store.set({
-    model_type: 'exc', model_name: 'loop', data: [], parameters: [],
-    states: declared.map(n => ({name: n, init: '0', comment: ''})),
-    observables: [],
-    models: [m('a', 'x1', 'x2'), m('b', 'x2', 'x1'), m('c', 'y', 'x2')],
-    wires: [w('a', 'b', 'x1'), w('b', 'a', 'x2'), w('b', 'c', 'x2')],
-    canvas_meta: {}
-  }, false);
-  const order = Store.topoSort();
-  return order === null ? null : order.length;
-}
-"""
-
-
-def test_cycle_with_no_state_still_detected(app_page):
-    """A loop none of whose signals is declared in %states is a real cycle."""
-    assert app_page.evaluate(_LOOP, []) is None
-
-
-def test_cycle_through_a_declared_state_is_cut(app_page):
-    """Declaring one signal of the loop in %states breaks it, and every block
-    still appears in the order."""
-    assert app_page.evaluate(_LOOP, ["x2"]) == 3
-    assert app_page.evaluate(_LOOP, ["x1"]) == 3
 
 
 # ---------------------------------------------------------------------------

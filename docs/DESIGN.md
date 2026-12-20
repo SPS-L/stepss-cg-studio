@@ -94,7 +94,7 @@ stepss-cg-studio/
 │               ├── palette.js           # Grouped/searchable block palette
 │               ├── forms.js             # Metadata tables + block inspector
 │               ├── dsl_preview.js       # Debounced live DSL preview + regex highlight
-│               ├── store.js             # ModelProject, Kahn topo-sort, 60-step undo/redo
+│               ├── store.js             # ModelProject, 60-step undo/redo
 │               ├── api.js               # fetch() wrappers for backend endpoints
 │               ├── project_adapter.js   # Parser-shape → Store-shape on DSL load
 │               └── sidebar.js           # (unused) ES-module variant of palette.js
@@ -308,7 +308,7 @@ Parse sequence:
 
 Emits sections in canonical order: header → `%data` → `%parameters` → `%states` → `%observables` → `%models`.
 
-For `%models`, blocks are emitted in the **list order** of `project["blocks"]`. The frontend store does not currently reorder `models[]` using the topological sort before calling `/emit` (see §8.5 and §10.3) — block order therefore follows insertion / import order, and the user can shuffle it manually by deleting/recreating nodes if needed.
+For `%models`, blocks are emitted in the **list order** of `project["blocks"]`. The frontend store does not reorder `models[]` before calling `/emit` (see §10.3) — block order therefore follows insertion / import order, and the user can shuffle it manually by deleting/recreating nodes if needed.
 
 For each block, the emitter reverse-maps `inputStates`/`outputState`/`args` back into the `dsl_lines` template sequence. Unknown blocks fall back to `rawArgLines`.
 
@@ -357,7 +357,7 @@ Three-column layout: left sidebar (palette), center column (canvas toolbar + Dra
 
 | Module | Responsibility |
 |--------|---------------|
-| `store.js` | Canonical `ModelProject` state; Kahn's topological sort; undo/redo ring buffer (60 steps); event bus for cross-module updates |
+| `store.js` | Canonical `ModelProject` state; undo/redo ring buffer (60 steps); event bus for cross-module updates |
 | `api.js` | `fetch()` wrappers for all backend endpoints; error normalisation |
 | `project_adapter.js` | Converts backend `/parse` output → frontend store shape (catalogue-aware `models[]`, synthesized `wires[]`, preserved literal inputs). Also Node-testable. |
 | `canvas.js` | Drawflow initialisation; drag-from-sidebar; port connection → signal name assignment; Sugiyama auto-layout for DSL import |
@@ -387,20 +387,7 @@ Signal identifiers are plain strings in `ModelProject`. Notation conventions:
 
 The emitter wraps RAMSES built-in variable names in `[...]` when it encounters them in `inputStates`. Signal names are currently typed manually in the Block Inspector form — there is no frontend autocomplete yet. The `RAMSES_INPUTS` dict in `dsl_parser.py` is the authoritative source for valid input variables per model type; a future enhancement could offer autocomplete suggestions from it.
 
-### 8.5 Topological Sort (Kahn's Algorithm)
-
-`Store.topoSort()` runs Kahn's algorithm over the block graph:
-
-1. Build adjacency directly from `wires[]` (`from_node → to_node`).
-2. Find all nodes with in-degree 0 → initial queue.
-3. Drain queue, appending each block `id` to the sorted list.
-4. If the sorted list length < total blocks → return `null` (cycle detected).
-
-**Current usage:** the sort result is consumed by `main._status()` on every store change to display either the "3 blocks, 2 wires" status or a red "⚠ Cycle detected" banner. It does **not** reorder `proj.models` before `/emit` — the emitter currently processes blocks in whatever order they appear in `proj.models`, and `_normalise_project` iterates the same order. If the user drops or loads blocks out of dependency order, the emitted DSL will reflect that order; fixing this to use the topo-sort result before emit is a known follow-up.
-
-The sort is purely wire-based — it does not parse `algeq` expressions to extract variable references, so the ordering constraint in §10.4 is only enforced for `algeq` outputs that are explicitly wired to their consumers.
-
-### 8.6 Auto-layout (Sugiyama) on DSL Import
+### 8.5 Auto-layout (Sugiyama) on DSL Import
 
 When importing a `.txt` file (no canvas metadata), Drawflow node positions are assigned using a **Sugiyama layered-graph placement** computed in `canvas.js`:
 
@@ -457,15 +444,11 @@ The `%models` section is a flat sequential list — there are no block-closing d
 
 Implemented in `canvas.js` as `sugiyamaLayout(proj)`. The three-pass barycentric approach gives visually reasonable layouts for the typical PSS/AVR/governor chains found in RAMSES models (linear chains with occasional fan-in/fan-out).
 
-### 10.3 Topological sort and cycle detection
+### 10.3 `algeq` ordering constraint
 
-`Store.topoSort()` runs Kahn's algorithm on every store change (via `main._status()`) to decide whether to show "N blocks, M wires" or a red "⚠ Cycle detected" status banner. A cycle does **not** crash the app. The sort result is *not* currently fed back into `/emit`, so the emitter relies on the user (or the Sugiyama import step) to present blocks in a sensible order. Feedback loops are valid in RAMSES models (e.g. integrators in a control loop) and must be broken by declaring the fed-back signal as a `%state` with an explicit init expression — the UI does not yet guide the user through this.
+An `algeq` block that computes state `X` is an implicit equation. Its position in the `%models` list must precede the first block that uses `X` as an input. Blocks are emitted in the order of `proj.models`, which follows insertion or import order, and nothing reorders them by their wires or by the states named in an `algeq` expression, so this constraint is not enforced automatically.
 
-### 10.4 `algeq` ordering constraint
-
-An `algeq` block that computes state `X` is an implicit equation. Its position in the `%models` list must precede the first block that uses `X` as an input. In the catalogue, `algeq` has a single `residual` output port, so when the user wires that port to a downstream block the topological sort in `store.js` orders it like any other block. However, the sort is purely **wire-based** — if an `algeq` references a state inside its free-text expression without a wire, the ordering constraint is not enforced automatically. See §8.5.
-
-### 10.5 Frontend ↔ Backend model translation
+### 10.4 Frontend ↔ Backend model translation
 
 The backend parser (`dsl_parser.py`) returns a `ModelProject` with camelCase keys and a flat `blocks[]` array where wiring is encoded per-block (`inputStates`/`outputState`). The frontend store (`store.js`) uses snake_case keys, a separate `wires[]` array, and per-node `outputs[]`/`inputs[]` with Drawflow node IDs (`df_id`). See §5.1 for the full mapping table.
 
@@ -476,7 +459,7 @@ The translation happens in two symmetric places:
 
 Schema changes must therefore be reflected in both `project_adapter.parsedToFrontend()` and `app._normalise_project()`, plus `store.js` and the forms if they add/remove fields.
 
-### 10.6 RAMSES variable namespacing
+### 10.5 RAMSES variable namespacing
 
 RAMSES built-in input variables differ per model type (e.g. `exc` has `[v]`, `[omega]`, `[if]`, `[vf]`; `inj` has `[vx]`, `[vy]`, `[ix]`, `[iy]`). Any future signal autocomplete or validation must filter available input signals by `model_type`. The `RAMSES_INPUTS` dict in `dsl_parser.py` is the authoritative source.
 
