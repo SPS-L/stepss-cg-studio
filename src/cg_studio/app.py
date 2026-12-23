@@ -154,9 +154,15 @@ async def parse_dsl(req: ParseRequest):
 
 def _normalise_project(proj: dict) -> dict:
     """Translate frontend store shape -> backend emitter shape if needed."""
-    if "modelType" in proj:
-        return proj  # already backend shape
     out = dict(proj)
+    # Observables: the emitter takes {"name", "comment"}; a project saved
+    # with bare names, in either shape, is read as names with no comment.
+    out["observables"] = [
+        {"name": o} if isinstance(o, str) else o
+        for o in proj.get("observables", [])
+    ]
+    if "modelType" in proj:
+        return out  # already backend shape
     out["modelType"] = proj.get("model_type", "exc")
     out["modelName"] = proj.get("model_name", "my_model")
     # Convert models[] (frontend) -> blocks[] (backend)
@@ -196,12 +202,6 @@ def _normalise_project(proj: dict) -> dict:
     out["states"] = [
         {**s, "initExpr": s.get("initExpr", s.get("init", ""))}
         for s in proj.get("states", [])
-    ]
-    # Observables: the emitter takes {"name", "comment"}; a project saved
-    # with bare names is read as names with no comment.
-    out["observables"] = [
-        {"name": o} if isinstance(o, str) else o
-        for o in proj.get("observables", [])
     ]
     return out
 
