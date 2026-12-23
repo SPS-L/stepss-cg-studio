@@ -391,11 +391,21 @@ def test_new_model_seeds_ramses_io_nodes(app_page):
     page.evaluate(
         "document.getElementById('sel-model-type').dispatchEvent(new Event('change'))"
     )
+    old_ids = page.evaluate("Store.get().models.map(m => m.id)")
     page.click("#btn-new")
     # Discard confirmation modal -> click Discard
     page.click("#modal-ok")
+    # The app starts with the same five nodes on the canvas, so a node count
+    # cannot tell whether New has replaced them; their ids can.
     page.wait_for_function(
-        "document.querySelectorAll('#drawflow .drawflow-node').length >= 5",
+        """
+        oldIds => {
+            const nodes = [...document.querySelectorAll('#drawflow .drawflow-node')];
+            return nodes.length >= 5
+                && nodes.every(n => !oldIds.includes(n.dataset.storeId));
+        }
+        """,
+        arg=old_ids,
         timeout=3000,
     )
     info = page.evaluate("""
@@ -913,10 +923,8 @@ def test_shipped_example_loads_without_warnings(app_page, example):
 
     page = app_page
     page.set_input_files("#file-input-dsl", str(example))
-    page.wait_for_function(
-        "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
-        timeout=5000,
-    )
+    model_name = example.read_text(encoding="utf-8").split()[1]
+    expect(page.locator("#model-title")).to_have_text(model_name)
     status = page.locator("#canvas-status").inner_text().strip()
     assert re.fullmatch(r"[1-9]\d* blocks, \d+ wires", status), status
     toasts = page.locator("#toast-container .toast").all_inner_texts()
@@ -928,12 +936,8 @@ def test_loading_a_model_sets_the_palette_to_its_type(app_page):
     page = app_page
     example = Path(__file__).parent.parent / "examples" / "tor_TGOV1D.txt"
     page.set_input_files("#file-input-dsl", str(example))
-    page.wait_for_function(
-        "document.querySelectorAll('#drawflow .drawflow-node').length > 0",
-        timeout=5000,
-    )
-    headings = page.locator("#palette-tree .pal-cat").all_text_contents()
-    assert any("I/O (tor)" in h for h in headings), headings
+    heading = page.locator("#palette-tree .pal-cat", has_text="I/O")
+    expect(heading).to_contain_text("I/O (tor)")
 
 
 # ---------------------------------------------------------------------------
