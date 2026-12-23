@@ -1,7 +1,7 @@
-codegen_version  5.6
-codegen_tag      v5.6
-codegen_commit   5d5ca2a43c6fd359cd52cd2cedb67c51139b5de4
-built_utc        2026-12-18T06:47:52Z
+codegen_version  5.7
+codegen_tag      v5.7
+codegen_commit   ffd000d4718068e726a644685cfdca578b310516
+built_utc        2026-12-23T20:30:56Z
 runner_image     macos-15 (arm64)
 compiler         GNU Fortran (Homebrew GCC 16.2.0) 16.2.0
 target           aarch64-apple-darwin24
